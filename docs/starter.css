@@ -1,0 +1,14 @@
+.starter-header {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "logo";
+}
+
+.starter-intro {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.starter-intro h2 {
+    font-size: 1.25rem;
+}
