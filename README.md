@@ -1,4 +1,4 @@
-# Sleipnersvej
+# Ask Yggdrasil
 
 Private family app (about 10 users), mobile-first, hosted on GitHub Pages with Supabase as backend.
 The interface is in Danish and includes a calendar, projects, initiatives, doodles and posts.
@@ -39,7 +39,7 @@ Dates are displayed and entered as `YYYYMMdd` (for example `20261203`); the data
 4. Email delivery uses [Resend](https://resend.com) (verify a sending domain), then:
    ```
    supabase link --project-ref <ref>
-   supabase secrets set RESEND_API_KEY=<key> MAIL_FROM="Sleipnersvej <bookings@yourdomain.com>"
+   supabase secrets set RESEND_API_KEY=<key> MAIL_FROM="Ask Yggdrasil <bookings@yourdomain.com>"
    supabase functions deploy send-booking-emails
    ```
    Redeploy the function to apply changes to the Danish booking emails.

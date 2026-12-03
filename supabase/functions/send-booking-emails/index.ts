@@ -1,7 +1,7 @@
 // Sends pending booking notifications (created / cancelled / dates changed) to every user.
 // Called by the app after each booking change; it only ever processes the server-side outbox
 // (public.booking_events), so a caller cannot choose recipients or content.
-// Secrets: RESEND_API_KEY, MAIL_FROM (e.g. "Sleipnersvej <bookings@yourdomain.com>").
+// Secrets: RESEND_API_KEY, MAIL_FROM (e.g. "Ask Yggdrasil <bookings@yourdomain.com>").
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { buildEmail, type BookingEvent } from './notifications.ts';
 

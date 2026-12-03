@@ -1,11 +1,11 @@
 {
-  "name": "Sleipnersvej",
-  "short_name": "Sleipnersvej",
+  "name": "Ask Yggdrasil",
+  "short_name": "Ask Yggdrasil",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#0f172a",
-  "theme_color": "#0f172a",
+  "background_color": "#f1f7ed",
+  "theme_color": "#dcebd5",
   "icons": [
     { "src": "icons/logo.svg?v=2", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
     { "src": "icons/icon-192.png?v=2", "sizes": "192x192", "type": "image/png", "purpose": "any" },

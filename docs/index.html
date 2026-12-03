@@ -1,17 +1,17 @@
 <!DOCTYPE html>
-<html lang="da" data-theme="dark">
+<html lang="da">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#0f172a">
+    <meta name="theme-color" content="#dcebd5">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-title" content="Sleipnersvej">
-    <link rel="manifest" href="manifest.webmanifest?v=2">
+    <meta name="apple-mobile-web-app-title" content="Ask Yggdrasil">
+    <link rel="manifest" href="manifest.webmanifest?v=4">
     <link rel="icon" href="icons/logo.svg?v=2" type="image/svg+xml">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=2">
-    <title>Sleipnersvej</title>
-    <link rel="stylesheet" href="styles.css?v=17">
+    <title>Ask Yggdrasil</title>
+    <link rel="stylesheet" href="styles.css?v=18">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js"></script>
     <script src="calendar-utils.js?v=6" defer></script>
@@ -31,8 +31,8 @@
 
 <section id="authGate" class="auth-gate">
     <form id="loginForm" class="auth-card">
-        <img class="logo-icon auth-logo" src="icons/logo.svg?v=2" alt="Sleipnersvej">
-        <h1>Sleipnersvej</h1>
+        <img class="logo-icon auth-logo" src="icons/logo.svg?v=2" alt="Ask Yggdrasil">
+        <h1>Ask Yggdrasil</h1>
         <p>Log ind for at fortsætte.</p>
         <label for="loginEmail">E-mail</label>
         <input id="loginEmail" type="email" autocomplete="username" required>
@@ -44,7 +44,7 @@
     </form>
 
     <form id="passwordForm" class="auth-card" hidden>
-        <img class="logo-icon auth-logo" src="icons/logo.svg?v=2" alt="Sleipnersvej">
+        <img class="logo-icon auth-logo" src="icons/logo.svg?v=2" alt="Ask Yggdrasil">
         <h1>Vælg en adgangskode</h1>
         <p id="passwordIntro">Vælg en adgangskode for at færdiggøre din konto.</p>
         <label for="newPassword">Ny adgangskode</label>
@@ -62,7 +62,7 @@
     <div class="header-content">
         <div class="logo">
             <img class="logo-icon" src="icons/logo.svg?v=2" alt="" aria-hidden="true">
-            <h1>Sleipnersvej</h1>
+            <h1>Ask Yggdrasil</h1>
         </div>
         <nav>
             <button class="mobile-menu-btn" id="tabMenuToggle" type="button"
