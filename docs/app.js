@@ -1,0 +1,420 @@
+'use strict';
+
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+let supabaseClient = null;
+let currentUser = null;
+let bookings = [];
+let viewYear;
+let viewMonth;
+let selection = { start: null, end: null };
+let editingBooking = null;
+let busy = false;
+
+const $ = id => document.getElementById(id);
+const todayIso = () => formatLocalDate(new Date());
+
+function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+}
+
+function showToast(message, kind = 'info') {
+    const toast = $('toast');
+    toast.textContent = message;
+    toast.className = `toast show ${kind}`;
+    clearTimeout(showToast.timer);
+    showToast.timer = setTimeout(() => toast.classList.remove('show'), 3500);
+}
+
+const formatRange = (start, end) => (start === end ? start : `${start} → ${end}`);
+const isOwner = booking => !!currentUser && booking.user_id === currentUser.id;
+const userColor = booking => `hsl(${colorForUser(booking.user_id)} 55% 38%)`;
+
+// ===== DATA =====
+async function loadBookings() {
+    const { data, error } = await supabaseClient
+        .from('bookings')
+        .select('id, user_id, booker_name, start_date, end_date, comment, status, insert_time, update_time')
+        .eq('status', 'active')
+        .order('start_date', { ascending: true });
+    if (error) {
+        showToast('Failed to load bookings: ' + error.message, 'error');
+        return;
+    }
+    bookings = data;
+    render();
+}
+
+// Emails are produced from a server-side outbox; this only asks the server to deliver pending ones.
+async function deliverNotifications() {
+    const { error } = await supabaseClient.functions.invoke('send-booking-emails');
+    if (error) showToast('Saved, but email notification failed. It will be retried on the next change.', 'error');
+}
+
+function describeSaveError(error) {
+    if (error.code === '23P01') return 'Those days overlap another booking. The calendar has been refreshed.';
+    if (error.code === '42501') return 'You can only change your own bookings.';
+    return error.message || 'Could not save the booking.';
+}
+
+// ===== RENDERING =====
+function render() {
+    renderCalendar();
+    renderList();
+    renderSelectionBar();
+}
+
+function renderCalendar() {
+    $('monthTitle').textContent = `${MONTHS[viewMonth]} ${viewYear}`;
+    const calendar = $('calendar');
+    calendar.replaceChildren();
+    for (const name of WEEKDAYS) calendar.append(el('div', 'weekday', name));
+
+    const today = todayIso();
+    const { start, end } = selection;
+    const rangeEnd = end || start;
+    for (const week of monthGrid(viewYear, viewMonth)) {
+        for (const cell of week) {
+            const dayBookings = bookingsOnDate(bookings, cell.date);
+            const booking = dayBookings[0] || null;
+            const button = el('button', 'day');
+            button.type = 'button';
+            button.dataset.date = cell.date;
+            if (!cell.inMonth) button.classList.add('outside');
+            if (cell.date === today) button.classList.add('today');
+            if (cell.date < today && !booking) button.classList.add('past');
+            if (start && cell.date >= start && cell.date <= rangeEnd) button.classList.add('selected');
+
+            button.append(el('span', 'day-number', String(cell.day)));
+            if (booking) {
+                button.classList.add('booked');
+                if (dayBookings.some(isOwner)) button.classList.add('mine');
+                const colors = dayBookings.map(userColor);
+                button.style.setProperty('--booking-color', colors[0]);
+                if (colors.length > 1) {
+                    button.classList.add('shared');
+                    button.style.setProperty('--booking-color-2', colors[1]);
+                }
+                for (const b of dayBookings) button.append(el('span', 'day-name', b.booker_name));
+                button.setAttribute('aria-label', `${cell.date}, booked by ${dayBookings.map(b => b.booker_name).join(' and ')}`);
+            } else {
+                button.setAttribute('aria-label', `${cell.date}, free`);
+            }
+            button.addEventListener('click', () => onDayClick(cell.date, dayBookings));
+            calendar.append(button);
+        }
+    }
+}
+
+function renderList() {
+    const list = $('bookingList');
+    list.replaceChildren();
+    const today = todayIso();
+    const upcoming = bookings.filter(b => b.end_date >= today);
+    $('bookingEmpty').hidden = upcoming.length > 0;
+    for (const booking of upcoming) {
+        const item = el('li');
+        const mine = isOwner(booking);
+        const button = el(mine ? 'button' : 'div', 'booking-item');
+        if (mine) button.type = 'button';
+        button.style.setProperty('--booking-color', userColor(booking));
+        const text = el('span', 'booking-text');
+        text.append(el('strong', '', booking.booker_name), el('span', 'booking-range', formatRange(booking.start_date, booking.end_date)));
+        if (booking.comment) text.append(el('span', 'booking-comment', booking.comment));
+        button.append(text);
+        if (mine) {
+            button.append(el('span', 'booking-edit', '✎'));
+            button.setAttribute('aria-label', `${booking.booker_name}, ${formatRange(booking.start_date, booking.end_date)}, edit`);
+            button.addEventListener('click', () => openBookingModal(booking));
+        }
+        item.append(button);
+        list.append(item);
+    }
+}
+
+function renderSelectionBar() {
+    const bar = $('selectionBar');
+    const { start, end } = selection;
+    bar.hidden = !start;
+    document.body.classList.toggle('has-selection', !!start);
+    if (!start) return;
+    const last = end || start;
+    const days = daysInRange(start, last);
+    $('selectionText').textContent = `${formatRange(start, last)} · ${days} day${days === 1 ? '' : 's'}`;
+}
+
+// ===== SELECTION =====
+function onDayClick(date, dayBookings) {
+    const pending = selection.start && !selection.end;
+    const own = dayBookings.find(isOwner);
+    if (own && !pending) {
+        openBookingModal(own);
+        return;
+    }
+    if (date < todayIso()) {
+        if (!dayBookings.length) showToast('Past days cannot be booked.', 'info');
+        return;
+    }
+    if (!pending) {
+        if (!canStartOn(bookings, date)) {
+            if (!dayBookings.length) return;
+            showToast('That day is already booked.', 'info');
+            return;
+        }
+        selection = { start: date, end: null };
+    } else {
+        const range = orderRange(selection.start, date);
+        if (range.start === range.end) {
+            selection = { start: date, end: null };
+        } else if (findConflict(bookings, range.start, range.end)) {
+            showToast('That range overlaps a booking.', 'error');
+            selection = { start: date, end: null };
+        } else {
+            selection = { start: range.start, end: range.end };
+        }
+    }
+    render();
+}
+
+function clearSelection() {
+    selection = { start: null, end: null };
+    render();
+}
+
+// ===== BOOKING DIALOG =====
+function setModalError(message) {
+    $('bookingError').textContent = message;
+}
+
+// Page scroll is locked while any dialog is open; Escape closes the topmost one.
+function syncModalLock() {
+    document.body.classList.toggle('modal-open', !!document.querySelector('.modal-overlay.open'));
+}
+
+function closeTopModal() {
+    const open = [...document.querySelectorAll('.modal-overlay.open')];
+    if (open.length) open[open.length - 1].querySelector('.modal-close').click();
+}
+
+function openBookingModal(booking) {
+    editingBooking = booking || null;
+    const readOnly = !!booking && !isOwner(booking);
+    $('bookingModalTitle').textContent = !booking ? 'New booking' : readOnly ? 'Booking' : 'Edit booking';
+    $('bookingOwner').textContent = booking ? `Booked by ${booking.booker_name}` : '';
+    $('bookingOwner').hidden = !booking;
+    $('bookingStart').value = booking ? booking.start_date : selection.start;
+    $('bookingEnd').value = booking ? booking.end_date : (selection.end || selection.start);
+    $('bookingComment').value = booking ? booking.comment : '';
+    for (const id of ['bookingStart', 'bookingEnd', 'bookingComment']) $(id).disabled = readOnly;
+    $('bookingSubmit').hidden = readOnly;
+    $('bookingSubmit').textContent = booking ? 'Save' : 'Book';
+    $('bookingCancelBooking').hidden = !booking || readOnly;
+    setModalError('');
+    $('bookingModal').classList.add('open');
+    syncModalLock();
+    if (!readOnly) $(booking ? 'bookingComment' : 'bookingStart').focus();
+}
+
+function closeBookingModal() {
+    $('bookingModal').classList.remove('open');
+    syncModalLock();
+    editingBooking = null;
+}
+
+async function submitBooking(event) {
+    event.preventDefault();
+    if (busy) return;
+    const start = $('bookingStart').value.trim();
+    const end = $('bookingEnd').value.trim();
+    const comment = $('bookingComment').value.trim();
+
+    // Only enforce "not in the past" when the dates are new or changed, so old bookings stay editable.
+    const datesChanged = !editingBooking || start !== editingBooking.start_date || end !== editingBooking.end_date;
+    const invalid = validateBookingDates(start, end, { today: todayIso(), requireFuture: datesChanged });
+    if (invalid) return setModalError(invalid);
+    // Other people may have booked since this device last loaded.
+    await loadBookings();
+    if (findConflict(bookings, start, end, editingBooking && editingBooking.id)) {
+        return setModalError('Those days overlap another booking.');
+    }
+
+    busy = true;
+    $('bookingSubmit').disabled = true;
+    try {
+        const { error } = editingBooking
+            ? await supabaseClient.from('bookings').update({ start_date: start, end_date: end, comment }).eq('id', editingBooking.id)
+            : await supabaseClient.from('bookings').insert({ booker_name: bookerNameFromUser(currentUser), start_date: start, end_date: end, comment });
+        if (error) {
+            setModalError(describeSaveError(error));
+            if (error.code === '23P01') await loadBookings();
+            return;
+        }
+        const wasEdit = !!editingBooking;
+        closeBookingModal();
+        selection = { start: null, end: null };
+        await loadBookings();
+        showToast(wasEdit ? 'Booking updated.' : 'Booking created.', 'success');
+        deliverNotifications();
+    } finally {
+        busy = false;
+        $('bookingSubmit').disabled = false;
+    }
+}
+
+async function cancelBooking() {
+    if (!editingBooking || busy) return;
+    if (!window.confirm(`Cancel the booking ${formatRange(editingBooking.start_date, editingBooking.end_date)}?`)) return;
+    busy = true;
+    try {
+        const { error } = await supabaseClient.from('bookings').update({ status: 'cancelled' }).eq('id', editingBooking.id);
+        if (error) return setModalError(describeSaveError(error));
+        closeBookingModal();
+        await loadBookings();
+        showToast('Booking cancelled.', 'success');
+        deliverNotifications();
+    } finally {
+        busy = false;
+    }
+}
+
+// ===== NAVIGATION =====
+function shiftMonth(delta) {
+    const date = new Date(viewYear, viewMonth + delta, 1);
+    viewYear = date.getFullYear();
+    viewMonth = date.getMonth();
+    renderCalendar();
+}
+
+function goToToday() {
+    const now = new Date();
+    viewYear = now.getFullYear();
+    viewMonth = now.getMonth();
+    renderCalendar();
+}
+
+function setTabMenuOpen(open) {
+    $('tabSwitcher').classList.toggle('open', open);
+    $('tabMenuToggle').setAttribute('aria-expanded', String(open));
+}
+
+function switchTab(tab) {
+    for (const button of document.querySelectorAll('.tab-btn')) button.classList.toggle('active', button.dataset.tab === tab);
+    for (const panel of document.querySelectorAll('.tab-panel')) panel.hidden = panel.id !== `${tab}Tab`;
+    document.body.classList.toggle('calendar-active', tab === 'calendar');
+    window.scrollTo(0, 0);
+}
+
+function bindUi() {
+    $('prevMonth').addEventListener('click', () => shiftMonth(-1));
+    $('nextMonth').addEventListener('click', () => shiftMonth(1));
+    $('todayBtn').addEventListener('click', goToToday);
+    $('selectionClear').addEventListener('click', clearSelection);
+    $('selectionBook').addEventListener('click', () => openBookingModal(null));
+    $('bookingClose').addEventListener('click', closeBookingModal);
+    $('bookingForm').addEventListener('submit', submitBooking);
+    $('bookingCancelBooking').addEventListener('click', cancelBooking);
+    $('bookingModal').addEventListener('click', event => { if (event.target === $('bookingModal')) closeBookingModal(); });
+    document.addEventListener('keydown', event => { if (event.key === 'Escape') closeTopModal(); });
+    $('tabMenuToggle').addEventListener('click', () => setTabMenuOpen(!$('tabSwitcher').classList.contains('open')));
+    $('tabSwitcher').addEventListener('click', event => {
+        const button = event.target.closest('.tab-btn');
+        if (button) switchTab(button.dataset.tab);
+        setTabMenuOpen(false);
+    });
+
+    // Horizontal swipe on the calendar changes month.
+    let touchStart = null;
+    const calendar = $('calendar');
+    calendar.addEventListener('touchstart', event => { touchStart = event.changedTouches[0]; }, { passive: true });
+    calendar.addEventListener('touchend', event => {
+        if (!touchStart) return;
+        const dx = event.changedTouches[0].clientX - touchStart.clientX;
+        const dy = event.changedTouches[0].clientY - touchStart.clientY;
+        touchStart = null;
+        if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) shiftMonth(dx < 0 ? 1 : -1);
+    }, { passive: true });
+
+    // Pick up bookings made by others while the app was in the background.
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && currentUser) { loadBookings(); loadIdeas(); }
+    });
+}
+
+// ===== AUTH =====
+function setAuthMessage(message) {
+    $('authMessage').textContent = message;
+}
+
+async function applyAuthSession(session) {
+    const user = session ? session.user : null;
+    if ((user && user.id) === (currentUser && currentUser.id)) return;
+    currentUser = user;
+    if (!user) {
+        document.body.classList.remove('is-authenticated');
+        bookings = [];
+        selection = { start: null, end: null };
+        closeBookingModal();
+        resetProjects();
+        return;
+    }
+    $('signedInName').textContent = bookerNameFromUser(user);
+    document.body.classList.add('is-authenticated');
+    switchTab('calendar');
+    goToToday();
+    await Promise.all([loadBookings(), loadIdeas()]);
+}
+
+async function initializeSupabaseAuth() {
+    const config = window.SUPABASE_CONFIG;
+    if (!config || !config.url || !config.anonKey) {
+        setAuthMessage('Set the Supabase project URL and public anon key in supabase-config.js.');
+        return;
+    }
+    if (!window.supabase || !window.supabase.createClient) {
+        setAuthMessage('Could not load the Supabase client. Check the network and reload.');
+        return;
+    }
+    supabaseClient = window.supabase.createClient(config.url.trim(), config.anonKey.trim());
+
+    $('loginForm').addEventListener('submit', async event => {
+        event.preventDefault();
+        const button = $('loginButton');
+        button.disabled = true;
+        button.textContent = 'Signing in…';
+        setAuthMessage('');
+        const { data, error } = await supabaseClient.auth.signInWithPassword({
+            email: $('loginEmail').value.trim(),
+            password: $('loginPassword').value,
+        });
+        button.disabled = false;
+        button.textContent = 'Sign in';
+        if (error) return setAuthMessage(error.message || 'Unable to sign in.');
+        $('loginPassword').value = '';
+        await applyAuthSession(data.session);
+    });
+
+    $('signOutButton').addEventListener('click', async () => {
+        const { error } = await supabaseClient.auth.signOut();
+        if (error) showToast('Could not sign out: ' + error.message, 'error');
+    });
+
+    supabaseClient.auth.onAuthStateChange((_event, session) => {
+        // Deferred: awaiting supabase calls inside this callback can deadlock the auth client.
+        setTimeout(() => applyAuthSession(session).catch(error => showToast('Authentication error: ' + error.message, 'error')), 0);
+    });
+    const { data } = await supabaseClient.auth.getSession();
+    await applyAuthSession(data.session);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const now = new Date();
+    viewYear = now.getFullYear();
+    viewMonth = now.getMonth();
+    bindUi();
+    initializeSupabaseAuth();
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+});

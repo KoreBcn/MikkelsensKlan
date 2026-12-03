@@ -2,22 +2,249 @@
 <html lang="en" data-theme="dark">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="MikkelsensKlan">
+    <link rel="manifest" href="manifest.webmanifest?v=1">
+    <link rel="icon" href="icons/logo.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <title>MikkelsensKlan</title>
-    <link rel="stylesheet" href="styles.css">
-    <link rel="stylesheet" href="starter.css">
+    <link rel="stylesheet" href="styles.css?v=4">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase-config.js"></script>
+    <script src="calendar-utils.js?v=3" defer></script>
+    <script src="projects-utils.js?v=2" defer></script>
+    <script src="app.js?v=3" defer></script>
+    <script src="projects.js?v=2" defer></script>
 </head>
 <body>
-    <header>
-        <div class="header-content starter-header">
-            <div class="logo"><h1>MikkelsensKlan</h1></div>
+
+<section id="authGate" class="auth-gate">
+    <form id="loginForm" class="auth-card">
+        <img class="logo-icon auth-logo" src="icons/logo.svg" alt="MikkelsensKlan">
+        <h1>MikkelsensKlan</h1>
+        <p>Sign in to continue.</p>
+        <label for="loginEmail">Email</label>
+        <input id="loginEmail" type="email" autocomplete="username" required>
+        <label for="loginPassword">Password</label>
+        <input id="loginPassword" type="password" autocomplete="current-password" required>
+        <p id="authMessage" class="auth-message" role="status" aria-live="polite"></p>
+        <button id="loginButton" class="btn-primary" type="submit">Sign in</button>
+    </form>
+</section>
+
+<div id="appShell">
+<header>
+    <div class="header-content">
+        <div class="logo">
+            <img class="logo-icon" src="icons/logo.svg" alt="" aria-hidden="true">
+            <h1>MikkelsensKlan</h1>
         </div>
-    </header>
-    <main>
-        <section class="chart-container starter-intro">
-            <h2>Welcome</h2>
-            <p>A fresh starting point for your project.</p>
-        </section>
-    </main>
+        <nav>
+            <button class="mobile-menu-btn" id="tabMenuToggle" type="button"
+                aria-label="Toggle navigation tabs" aria-controls="tabSwitcher" aria-expanded="false">
+                <span></span><span></span><span></span>
+            </button>
+            <div class="tab-switcher" id="tabSwitcher">
+                <button class="tab-btn active" type="button" data-tab="calendar">📅 Calendar</button>
+                <button class="tab-btn" type="button" data-tab="projects">💡 Projects</button>
+            </div>
+        </nav>
+        <div class="account-controls">
+            <span id="signedInName" class="signed-in-email"></span>
+            <button id="signOutButton" class="sign-out-btn" type="button" aria-label="Sign out" title="Sign out">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M10 17l5-5-5-5"/><path d="M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/>
+                </svg>
+            </button>
+        </div>
+    </div>
+</header>
+
+<main>
+<section id="calendarTab" class="tab-panel">
+    <div class="calendar-toolbar">
+        <button class="icon-btn" id="prevMonth" type="button" aria-label="Previous month" title="Previous month">‹</button>
+        <h2 id="monthTitle" aria-live="polite"></h2>
+        <button class="icon-btn" id="nextMonth" type="button" aria-label="Next month" title="Next month">›</button>
+        <button class="today-btn" id="todayBtn" type="button" aria-label="Go to today" title="Go to today">Today</button>
+    </div>
+
+    <div class="calendar" id="calendar" role="grid" aria-label="Booking calendar"></div>
+
+    <section class="booking-list-section">
+        <h3>Upcoming bookings</h3>
+        <ul class="booking-list" id="bookingList"></ul>
+        <p class="empty-note" id="bookingEmpty" hidden>No upcoming bookings.</p>
+    </section>
+</section>
+
+<section id="projectsTab" class="tab-panel" hidden>
+    <div class="calendar-toolbar">
+        <h2 class="projects-title">Projects</h2>
+        <div class="toolbar-actions">
+            <button class="btn-primary btn-with-icon" id="newIdeaBtn" type="button" aria-label="Add a new idea" title="Add a new idea">
+                <span aria-hidden="true">＋</span> New idea
+            </button>
+            <button class="icon-btn" id="helpBtn" type="button" aria-label="How ranking and status work" title="How ranking and status work">?</button>
+        </div>
+    </div>
+    <div class="subtabs" role="tablist">
+        <button class="subtab-btn active" id="subtabIdeas" data-view="ideas" type="button" role="tab" aria-selected="true">Ideas <span class="subtab-count" id="ideasCount"></span></button>
+        <button class="subtab-btn" id="subtabCompleted" data-view="completed" type="button" role="tab" aria-selected="false">Completed <span class="subtab-count" id="completedCount"></span></button>
+    </div>
+    <ol class="idea-list" id="ideaList"></ol>
+    <p class="empty-note" id="ideaEmpty" hidden>No ideas yet. Add the first one.</p>
+    <ol class="idea-list" id="completedList" hidden></ol>
+    <p class="empty-note" id="completedEmpty" hidden>Nothing completed yet.</p>
+</section>
+</main>
+
+<!-- Selection bar: appears after tapping one or two days -->
+<div class="selection-bar" id="selectionBar" hidden>
+    <span id="selectionText"></span>
+    <button class="icon-btn" id="selectionClear" type="button" aria-label="Clear selection" title="Clear selection">✕</button>
+    <button class="btn-primary btn-with-icon" id="selectionBook" type="button" aria-label="Book selected days" title="Book selected days">
+        <span aria-hidden="true">＋</span> Book
+    </button>
+</div>
+
+<!-- Add / edit booking -->
+<div class="modal-overlay" id="bookingModal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="bookingModalTitle">
+        <div class="modal-header">
+            <h2 id="bookingModalTitle">New booking</h2>
+            <button class="modal-close" id="bookingClose" type="button" aria-label="Close" title="Close">✕</button>
+        </div>
+        <p class="booking-owner" id="bookingOwner"></p>
+        <form id="bookingForm" novalidate>
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="bookingStart">From (YYYY-MM-DD)</label>
+                    <input id="bookingStart" type="text" inputmode="numeric" placeholder="YYYY-MM-DD" autocomplete="off" required>
+                </div>
+                <div class="form-group">
+                    <label for="bookingEnd">To (YYYY-MM-DD)</label>
+                    <input id="bookingEnd" type="text" inputmode="numeric" placeholder="YYYY-MM-DD" autocomplete="off" required>
+                </div>
+                <div class="form-group form-group-full">
+                    <label for="bookingComment">Comment</label>
+                    <textarea id="bookingComment" rows="3" maxlength="500" placeholder="Optional note"></textarea>
+                </div>
+            </div>
+            <p class="form-error" id="bookingError" role="alert"></p>
+            <div class="modal-actions">
+                <button type="button" class="icon-btn icon-btn-danger" id="bookingCancelBooking" aria-label="Cancel this booking" title="Cancel this booking">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/></svg>
+                </button>
+                <button type="submit" class="btn-primary" id="bookingSubmit">Book</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Idea details -->
+<div class="modal-overlay" id="ideaModal">
+    <div class="modal modal-tall" role="dialog" aria-modal="true" aria-labelledby="ideaTitle">
+        <div class="modal-header">
+            <h2 id="ideaTitle"></h2>
+            <button class="modal-close" id="ideaClose" type="button" aria-label="Close" title="Close">✕</button>
+        </div>
+        <p class="booking-owner" id="ideaMeta"></p>
+        <div class="idea-actions">
+            <button class="vote-btn" id="ideaVote" type="button"></button>
+            <span class="spacer"></span>
+            <button class="icon-btn" id="ideaEdit" type="button" aria-label="Edit idea" title="Edit idea">✎</button>
+            <button class="icon-btn icon-btn-danger" id="ideaDelete" type="button" aria-label="Delete idea" title="Delete idea">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/></svg>
+            </button>
+        </div>
+        <dl class="idea-facts" id="ideaFacts"></dl>
+        <p class="idea-description" id="ideaDescription"></p>
+        <h3 class="idea-comments-title">Comments <span id="ideaCommentCount"></span></h3>
+        <ul class="comment-list" id="commentList"></ul>
+        <form class="comment-form" id="commentForm" novalidate>
+            <label class="sr-only" for="commentBody">Add a comment</label>
+            <textarea id="commentBody" rows="2" maxlength="1000" placeholder="Add a comment"></textarea>
+            <button type="submit" class="btn-primary" id="commentSubmit">Post</button>
+        </form>
+    </div>
+</div>
+
+<!-- Add / edit idea -->
+<div class="modal-overlay" id="ideaFormModal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="ideaFormTitle">
+        <div class="modal-header">
+            <h2 id="ideaFormTitle">New idea</h2>
+            <button class="modal-close" id="ideaFormClose" type="button" aria-label="Close" title="Close">✕</button>
+        </div>
+        <form id="ideaForm" novalidate>
+            <div class="form-grid">
+                <div class="form-group form-group-full">
+                    <label for="ideaFormName">Title</label>
+                    <input id="ideaFormName" type="text" maxlength="120" required autocomplete="off">
+                </div>
+                <div class="form-group form-group-full">
+                    <label for="ideaFormStatus">Status</label>
+                    <select id="ideaFormStatus">
+                        <option>Idea</option>
+                        <option>Planning</option>
+                        <option>Approved</option>
+                        <option>Implementing</option>
+                        <option>Done</option>
+                    </select>
+                </div>
+                <div class="form-group form-group-full">
+                    <label for="ideaFormComments">Comments</label>
+                    <textarea id="ideaFormComments" rows="3" maxlength="2000" placeholder="Describe the idea"></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="ideaFormBudget">Estimated budget</label>
+                    <input id="ideaFormBudget" type="text" inputmode="decimal" placeholder="e.g. 1500" autocomplete="off">
+                </div>
+                <div class="form-group">
+                    <label for="ideaFormStart">Estimated start (YYYY-MM-DD)</label>
+                    <input id="ideaFormStart" type="text" inputmode="numeric" placeholder="YYYY-MM-DD" autocomplete="off">
+                </div>
+                <div class="form-group form-group-full">
+                    <label for="ideaFormTime">Time required</label>
+                    <input id="ideaFormTime" type="text" maxlength="60" placeholder="e.g. 2 weekends" autocomplete="off">
+                </div>
+            </div>
+            <p class="form-error" id="ideaFormError" role="alert"></p>
+            <div class="modal-actions">
+                <button type="submit" class="btn-primary" id="ideaFormSubmit">Add idea</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- How projects work -->
+<div class="modal-overlay" id="helpModal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+        <div class="modal-header">
+            <h2 id="helpTitle">How Projects work</h2>
+            <button class="modal-close" id="helpClose" type="button" aria-label="Close" title="Close">✕</button>
+        </div>
+        <div class="help-body">
+            <p><strong>Voting.</strong> Everyone can vote once on every idea (tap again to take your vote back). The ideas with the most votes rank highest; ties share a rank and the older idea is listed first.</p>
+            <p><strong>Status.</strong> The author moves an idea through:</p>
+            <ol class="help-steps">
+                <li><strong>Idea</strong>: just suggested</li>
+                <li><strong>Planning</strong>: being worked out</li>
+                <li><strong>Approved</strong>: agreed, not started</li>
+                <li><strong>Implementing</strong>: ongoing, highlighted with a <span class="help-green">green outline</span></li>
+                <li><strong>Done</strong>: leaves the ranking and moves to <em>Completed</em></li>
+            </ol>
+            <p><strong>Who can do what.</strong> Everyone can vote and comment. Only the author can edit, change the status of, or delete an idea. Completed ideas can no longer be voted on, but can still be commented.</p>
+        </div>
+    </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div>
+
 </body>
 </html>
