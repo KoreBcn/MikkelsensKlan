@@ -14,6 +14,15 @@ function rankIdeas(ideas, votes) {
     });
 }
 
+function voterNames(votes, ideaId) {
+    return votes.filter(vote => vote.idea_id === ideaId).map(vote => vote.voter_name);
+}
+
+function formatVoters(votes, ideaId) {
+    const names = voterNames(votes, ideaId);
+    return names.length ? `Voted by: ${names.join(', ')}` : 'No votes yet';
+}
+
 // Local "YYYY-MM-DD HH:mm" for a timestamp from the database.
 function formatDateTime(value) {
     const date = new Date(value);
@@ -62,5 +71,5 @@ function parseIdeaForm({ title, comments, budget, startDate, timeRequired, statu
 if (typeof module !== 'undefined') {
     const { isValidIsoDate: validator } = require('./calendar-utils.js');
     global.isValidIsoDate = validator;
-    module.exports = { rankIdeas, formatDateTime, formatBudget, parseIdeaForm, IDEA_STATUSES };
+    module.exports = { rankIdeas, voterNames, formatVoters, formatDateTime, formatBudget, parseIdeaForm, IDEA_STATUSES };
 }

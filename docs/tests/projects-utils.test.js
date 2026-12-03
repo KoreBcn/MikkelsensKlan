@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { rankIdeas, parseIdeaForm, formatBudget } = require('../projects-utils.js');
+const { rankIdeas, formatVoters, parseIdeaForm, formatBudget } = require('../projects-utils.js');
 
 const idea = (id, insert_time) => ({ id, insert_time });
 
@@ -16,6 +16,17 @@ test('ideas move up as they collect votes; ties share a rank and keep age order'
     assert.deepEqual(ranked.map(i => i.id), ['c', 'b', 'd', 'a']);
     assert.deepEqual(ranked.map(i => i.rank), [1, 2, 2, 4]);
     assert.deepEqual(ranked.map(i => i.voteCount), [2, 1, 1, 0]);
+});
+
+test('voter labels show the names for the selected idea and handle no votes', () => {
+    const votes = [
+        { idea_id: 'a', voter_name: 'Anna' },
+        { idea_id: 'b', voter_name: 'Berta' },
+        { idea_id: 'a', voter_name: 'Carlos' },
+    ];
+    assert.equal(formatVoters(votes, 'a'), 'Voted by: Anna, Carlos');
+    assert.equal(formatVoters(votes, 'b'), 'Voted by: Berta');
+    assert.equal(formatVoters(votes, 'c'), 'No votes yet');
 });
 
 test('parseIdeaForm requires a title and validates optional budget and date', () => {

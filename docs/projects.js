@@ -112,7 +112,7 @@ function closePhotoPicker() {
 async function loadIdeas() {
     const [ideaResult, voteResult, commentResult] = await Promise.all([
         supabaseClient.from('ideas').select('*').order('insert_time', { ascending: true }),
-        supabaseClient.from('idea_votes').select('idea_id, user_id'),
+        supabaseClient.rpc('idea_voters'),
         supabaseClient.from('idea_comments').select('id, idea_id, user_id, author_name, body, insert_time').order('insert_time', { ascending: true }),
     ]);
     const error = ideaResult.error || voteResult.error || commentResult.error;
@@ -162,12 +162,14 @@ function voteButton(idea, className) {
     button.type = 'button';
     button.classList.toggle('voted', voted);
     button.setAttribute('aria-pressed', String(voted));
-    button.setAttribute('aria-label', `${voted ? 'Remove your vote from' : 'Vote for'} ${idea.title}, ${plural(idea.voteCount, 'vote')}`);
+    const voters = formatVoters(ideaVotes, idea.id);
+    button.setAttribute('aria-label', `${voted ? 'Remove your vote from' : 'Vote for'} ${idea.title}, ${plural(idea.voteCount, 'vote')}. ${voters}`);
     button.title = voted ? 'Remove your vote' : 'Vote';
     if (idea.status === 'Done') {
         button.disabled = true;
         button.title = 'Completed ideas are closed for voting';
     }
+    button.title += `\n${voters}`;
     button.append(el('span', 'vote-arrow', '▲'), el('span', 'vote-count', String(idea.voteCount)));
     button.addEventListener('click', event => {
         event.stopPropagation();
@@ -200,6 +202,7 @@ function renderIdeas() {
         card.type = 'button';
         card.classList.toggle('ongoing', idea.status === 'Implementing');
         card.setAttribute('aria-label', `Open ${idea.title}, ${idea.status}`);
+        card.title = formatVoters(ideaVotes, idea.id);
         card.addEventListener('click', () => openIdeaDetails(idea.id));
 
         const text = el('span', 'idea-text');
@@ -249,6 +252,10 @@ function renderIdeaDetails() {
         + (idea.update_time && formatDateTime(idea.update_time) !== formatDateTime(idea.insert_time) ? ` · edited ${formatDateTime(idea.update_time)}` : '');
     $('ideaEdit').hidden = !owner;
     $('ideaDelete').hidden = !owner;
+    const names = voterNames(ideaVotes, idea.id);
+    $('ideaVoters').textContent = names.length ? names.join(', ') : 'No votes yet';
+    $('ideaVoters').title = formatVoters(ideaVotes, idea.id);
+    $('ideaVoters').setAttribute('aria-label', $('ideaVoters').title);
 
     const oldVote = $('ideaVote');
     const newVote = voteButton(idea, 'vote-btn-wide');

@@ -1,4 +1,4 @@
-const CACHE = 'mikkelsensklan-shell-v11';
+const CACHE = 'mikkelsensklan-shell-v12';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'calendar-utils.js', 'projects.js', 'projects-utils.js', 'supabase-config.js',
     'manifest.webmanifest', 'icons/logo.svg'];
 

@@ -11,13 +11,13 @@
     <link rel="icon" href="icons/logo.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <title>MikkelsensKlan</title>
-    <link rel="stylesheet" href="styles.css?v=9">
+    <link rel="stylesheet" href="styles.css?v=10">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js"></script>
     <script src="calendar-utils.js?v=4" defer></script>
-    <script src="projects-utils.js?v=2" defer></script>
+    <script src="projects-utils.js?v=3" defer></script>
     <script src="app.js?v=7" defer></script>
-    <script src="projects.js?v=7" defer></script>
+    <script src="projects.js?v=8" defer></script>
 </head>
 <body>
 
@@ -168,7 +168,7 @@
         <p class="booking-owner" id="ideaMeta"></p>
         <div class="idea-actions">
             <button class="vote-btn" id="ideaVote" type="button"></button>
-            <span class="spacer"></span>
+            <span class="idea-voters" id="ideaVoters" tabindex="0"></span>
             <button class="icon-btn" id="ideaEdit" type="button" aria-label="Edit idea" title="Edit idea">✎</button>
             <button class="icon-btn icon-btn-danger" id="ideaDelete" type="button" aria-label="Delete idea" title="Delete idea">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/></svg>

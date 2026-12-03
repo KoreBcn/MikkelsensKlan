@@ -198,6 +198,10 @@ body:not(.calendar-active) .selection-bar { display: none; }
 .vote-label { font-weight: 600; }
 
 .idea-actions { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; }
+.idea-voters {
+    flex: 1; min-width: 0; max-height: var(--tap); overflow-x: auto; overflow-y: hidden;
+    white-space: nowrap; color: var(--text-light); font-size: 0.8rem; line-height: 1.2rem;
+}
 .idea-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: 0.5rem; margin-bottom: 0.75rem; }
 .idea-fact { padding: 0.5rem 0.6rem; border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .idea-fact dt { color: var(--text-light); font-size: 0.7rem; }

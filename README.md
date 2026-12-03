@@ -10,7 +10,7 @@ First feature: a **Calendar** tab for booking full days.
 - Two active bookings can never overlap, except for the hand-over day: one stay may end the day another starts (check-out morning, check-in afternoon). Enforced by a database exclusion constraint and checked in the UI.
 - You can only open, edit or cancel your own bookings; other people's bookings are read-only and not clickable.
 - Creating, cancelling or **changing the dates** of a booking emails every user. Comment-only edits send nothing.
-- **Projects** tab: anyone can add ideas (title, comments, budget, start date, time required) and vote once per idea (tap again to retract). Ideas rank by votes. Tap an idea for details and the dated comment history; only the author can edit or delete it. Re-run `db/schema.sql` to add these tables.
+- **Projects** tab: anyone can add ideas (title, comments, budget, start date, time required) and vote once per idea (tap again to retract). Ideas rank by votes. Voter names appear in the idea details and when hovering over the idea or its vote button. Tap an idea for details and the dated comment history; only the author or an admin can edit or delete it. Re-run `db/schema.sql` to add the tables and voter-name function.
 - Wide screens (>1024px) show a left menu with the user and sign-out at the bottom.
 - The database sets `insert_time` and `update_time` on every row; clients cannot override them.
 

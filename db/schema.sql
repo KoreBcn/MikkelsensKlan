@@ -266,6 +266,24 @@ create policy idea_votes_insert_own on public.idea_votes for insert to authentic
 drop policy if exists idea_votes_delete_own on public.idea_votes;
 create policy idea_votes_delete_own on public.idea_votes for delete to authenticated using (user_id = auth.uid() or public.is_admin());
 
+-- Expose only the display name for users who have voted, never their auth records.
+create or replace function public.idea_voters()
+returns table (idea_id uuid, user_id uuid, voter_name text)
+language sql stable security definer
+set search_path = ''
+as $$
+    select v.idea_id, v.user_id,
+        coalesce(nullif(btrim(u.raw_user_meta_data ->> 'display_name'), ''),
+                 nullif(btrim(u.raw_user_meta_data ->> 'name'), ''),
+                 nullif(split_part(u.email, '@', 1), ''), 'Unknown')
+    from public.idea_votes v
+    join auth.users u on u.id = v.user_id
+    where auth.uid() is not null
+    order by v.insert_time, v.user_id
+$$;
+revoke all on function public.idea_voters() from public, anon;
+grant execute on function public.idea_voters() to authenticated;
+
 drop policy if exists idea_comments_read on public.idea_comments;
 create policy idea_comments_read on public.idea_comments for select to authenticated using (true);
 drop policy if exists idea_comments_insert_own on public.idea_comments;
