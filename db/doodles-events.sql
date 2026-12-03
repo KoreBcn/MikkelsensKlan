@@ -30,7 +30,9 @@ create table if not exists public.doodle_votes (
 
 -- Existing selections represented availability, so keep them as "can attend".
 alter table public.doodle_votes
-    add column if not exists choice smallint not null default 1 check (choice in (-1, 1));
+    add column if not exists choice smallint not null default 1;
+alter table public.doodle_votes drop constraint if exists doodle_votes_choice_check;
+alter table public.doodle_votes add constraint doodle_votes_choice_check check (choice in (-1, 0, 1));
 
 create table if not exists public.special_events (
     id uuid primary key default gen_random_uuid(),
@@ -183,7 +185,7 @@ begin
     if auth.uid() is null then
         raise exception 'Login er påkrævet' using errcode = '42501';
     end if;
-    if p_choice is not null and p_choice not in (-1, 1) then
+    if p_choice is not null and p_choice not in (-1, 0, 1) then
         raise exception 'Ugyldigt valg' using errcode = '22023';
     end if;
     select deadline into vote_deadline from public.doodles where id = p_doodle_id for share;

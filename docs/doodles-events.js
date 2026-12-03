@@ -7,6 +7,12 @@ let doodleView = 'voting';
 let doodleTimer = null;
 let doodleBusy = false;
 let editingDoodleId = null;
+const doodleScrollPositions = new Map();
+const doodleChoices = [
+    { value: 1, label: 'Kan', symbol: '✓', className: 'yes' },
+    { value: 0, label: 'Måske', symbol: '?', className: 'maybe' },
+    { value: -1, label: 'Kan ikke', symbol: '✕', className: 'no' },
+];
 let specialEvents = [];
 let editingEventId = null;
 let eventBusy = false;
@@ -18,6 +24,7 @@ function resetDoodlesEvents() {
     doodleVotes = [];
     specialEvents = [];
     doodleView = 'voting';
+    doodleScrollPositions.clear();
     editingDoodleId = null;
     editingEventId = null;
     $('doodleVotingTab').classList.add('active');
@@ -67,36 +74,8 @@ function renderDoodles() {
         item.append(el('h3', '', poll.title));
         if (poll.description) item.append(el('p', '', poll.description));
         item.append(el('p', 'idea-author', `Frist: ${danishDateTime(poll.deadline)} · ${poll.result === 'voting' ? 'Afstemning' : 'Afsluttet'}`));
-        const options = el('div', 'doodle-options');
-        for (const option of doodleDates.filter(date => date.doodle_id === poll.id)) {
-            const votes = doodleVotes.filter(vote => vote.doodle_id === poll.id && vote.date === option.date);
-            const optionCard = el('div', 'doodle-option');
-            const row = el('div', 'doodle-option-row');
-            row.append(el('strong', 'doodle-date', formatDisplayDate(option.date)));
-            for (const [choice, label, arrow, color] of [
-                [1, 'Kan', '▲', 'initiative-positive'], [-1, 'Kan ikke', '▼', 'initiative-negative'],
-            ]) {
-                const matching = votes.filter(vote => vote.choice === choice);
-                const selected = matching.some(vote => vote.user_id === currentUser.id);
-                const button = el('button', `vote-btn initiative-vote-btn ${color}`);
-                button.type = 'button';
-                button.disabled = poll.result !== 'voting' || doodleBusy;
-                button.classList.toggle('voted', selected);
-                button.setAttribute('aria-pressed', String(selected));
-                button.setAttribute('aria-label', `${label}: ${formatDisplayDate(option.date)}, ${poll.title}, ${matching.length} stemmer`);
-                button.title = `${label} (${matching.length})`;
-                button.append(el('span', 'vote-arrow', arrow), el('span', 'vote-count', String(matching.length)));
-                button.addEventListener('click', () => setDoodleVote(poll.id, option.date, selected ? null : choice));
-                row.append(button);
-            }
-            optionCard.append(row);
-            for (const [choice, label] of [[1, 'Kan'], [-1, 'Kan ikke']]) {
-                const names = votes.filter(vote => vote.choice === choice).map(vote => vote.voter_name);
-                optionCard.append(el('p', 'doodle-voters', `${label}: ${names.length ? names.join(', ') : '—'}`));
-            }
-            options.append(optionCard);
-        }
-        item.append(options);
+        const grid = renderDoodleGrid(poll);
+        item.append(grid);
         if (isAdminUser(currentUser) || poll.user_id === currentUser.id) {
             const edit = iconButton('edit', 'Rediger afstemning');
             edit.addEventListener('click', () => openDoodleForm(poll));
@@ -108,7 +87,97 @@ function renderDoodles() {
             item.append(remove);
         }
         list.append(item);
+        grid.scrollLeft = doodleScrollPositions.get(poll.id) || 0;
     }
+}
+
+function renderDoodleGrid(poll) {
+    const dates = doodleDates.filter(option => option.doodle_id === poll.id);
+    const votes = doodleVotes.filter(vote => vote.doodle_id === poll.id);
+    const participants = new Map();
+    for (const vote of votes) {
+        if (vote.user_id !== currentUser.id) participants.set(vote.user_id, vote.voter_name);
+    }
+    const people = [{ id: currentUser.id, name: bookerNameFromUser(currentUser), own: true },
+        ...[...participants].map(([id, name]) => ({ id, name, own: false })).sort((a, b) => a.name.localeCompare(b.name, 'da'))];
+    const wrapper = el('div', 'doodle-grid-wrap');
+    wrapper.setAttribute('role', 'region');
+    wrapper.setAttribute('aria-label', `Afstemning for ${poll.title}`);
+    wrapper.tabIndex = 0;
+    wrapper.addEventListener('scroll', () => {
+        if (wrapper.isConnected) doodleScrollPositions.set(poll.id, wrapper.scrollLeft);
+    });
+    const table = el('table', 'doodle-grid');
+    table.append(el('caption', 'sr-only', `Datoer og stemmer for ${poll.title}`));
+    const head = el('thead');
+    const headings = el('tr');
+    const participantHeading = el('th', '', 'Deltager');
+    participantHeading.scope = 'col';
+    headings.append(participantHeading);
+    for (const option of dates) {
+        const heading = el('th', '', formatDisplayDate(option.date));
+        heading.scope = 'col';
+        headings.append(heading);
+    }
+    head.append(headings);
+    table.append(head);
+    const body = el('tbody');
+    const totals = el('tr', 'doodle-total-row');
+    const totalLabel = el('th', '', 'I alt');
+    totalLabel.scope = 'row';
+    totals.append(totalLabel);
+    for (const option of dates) {
+        const cell = el('td');
+        const summary = el('div', 'doodle-summary');
+        for (const choice of doodleChoices) {
+            const count = votes.filter(vote => vote.date === option.date && vote.choice === choice.value).length;
+            const value = el('span', `doodle-summary-${choice.className}`, `${choice.symbol} ${count}`);
+            value.setAttribute('aria-label', `${choice.label}: ${count}`);
+            summary.append(value);
+        }
+        cell.append(summary);
+        totals.append(cell);
+    }
+    body.append(totals);
+    for (const person of people) {
+        const row = el('tr', person.own ? 'doodle-own-row' : '');
+        const name = el('th', '', person.own ? `${person.name} (dig)` : person.name);
+        name.scope = 'row';
+        row.append(name);
+        for (const option of dates) {
+            const cell = el('td');
+            const vote = votes.find(entry => entry.user_id === person.id && entry.date === option.date);
+            if (person.own && poll.result === 'voting') {
+                const controls = el('div', 'doodle-vote-controls');
+                for (const choice of doodleChoices) {
+                    const selected = !!vote && vote.choice === choice.value;
+                    const button = el('button', `doodle-vote doodle-${choice.className}`, choice.symbol);
+                    button.type = 'button';
+                    button.disabled = doodleBusy;
+                    button.classList.toggle('voted', selected);
+                    button.setAttribute('aria-pressed', String(selected));
+                    button.setAttribute('aria-label', `${choice.label}, ${formatDisplayDate(option.date)}, ${poll.title}`);
+                    button.title = choice.label;
+                    button.addEventListener('click', () => {
+                        doodleScrollPositions.set(poll.id, wrapper.scrollLeft);
+                        return setDoodleVote(poll.id, option.date, selected ? null : choice.value);
+                    });
+                    controls.append(button);
+                }
+                cell.append(controls);
+            } else {
+                const choice = vote && doodleChoices.find(entry => entry.value === vote.choice);
+                const result = el('span', choice ? `doodle-result doodle-${choice.className}` : 'doodle-result', choice ? choice.symbol : '—');
+                result.setAttribute('aria-label', choice ? choice.label : 'Intet svar');
+                cell.append(result);
+            }
+            row.append(cell);
+        }
+        body.append(row);
+    }
+    table.append(body);
+    wrapper.append(table);
+    return wrapper;
 }
 
 async function setDoodleVote(id, date, choice) {

@@ -41,6 +41,7 @@ function setup() {
         formatDisplayDate: calendar.formatDisplayDate,
         validateBookingDates: calendar.validateBookingDates,
         todayIso: () => '2030-01-01',
+        bookerNameFromUser: () => 'Bo',
         copenhagenInstant: community.copenhagenInstant,
         copenhagenInput: community.copenhagenInput,
         openCommunityModal() {}, closeCommunityModal() {},
@@ -133,15 +134,16 @@ test('members can change or remove their choice for each date until closing', as
     vm.runInContext("currentUser.admin = false; doodles = [{id:'poll', result:'voting'}]", context);
     await vm.runInContext("setDoodleVote('poll', '2030-07-02', 1)", context);
     await vm.runInContext("setDoodleVote('poll', '2030-07-03', -1)", context);
+    await vm.runInContext("setDoodleVote('poll', '2030-07-03', 0)", context);
     await vm.runInContext("setDoodleVote('poll', '2030-07-02', -1)", context);
     await vm.runInContext("setDoodleVote('poll', '2030-07-02', null)", context);
-    assert.deepEqual(calls.map(call => call.args.p_choice), [1, -1, -1, null]);
+    assert.deepEqual(calls.map(call => call.args.p_choice), [1, -1, 0, -1, null]);
     vm.runInContext("doodles[0].result = 'completed'", context);
     await vm.runInContext("setDoodleVote('poll', '2030-07-03', 1)", context);
-    assert.equal(calls.length, 4);
+    assert.equal(calls.length, 5);
 });
 
-test('each date shows the names and counts for and against, including closed polls', async () => {
+test('grid shows counts and individual votes, including maybe and closed polls', async () => {
     const { context, calls, elements, renderActualDoodles } = setup();
     const node = (tag, className, text) => ({
         tag, className, text, attributes: {}, children: [],
@@ -158,30 +160,38 @@ test('each date shows the names and counts for and against, including closed pol
     vm.runInContext(`
         currentUser.admin = false;
         doodles = [{id:'poll', title:'Fest', description:'', deadline:'2030-01-01', result:'voting'}];
-        doodleDates = [{doodle_id:'poll', date:'2030-07-02'}];
+        doodleDates = [{doodle_id:'poll', date:'2030-07-02'}, {doodle_id:'poll', date:'2030-07-03'}];
         doodleVotes = [
             {doodle_id:'poll', date:'2030-07-02', user_id:'a', choice:1, voter_name:'Anna'},
-            {doodle_id:'poll', date:'2030-07-02', user_id:'me', choice:-1, voter_name:'Bo'}
+            {doodle_id:'poll', date:'2030-07-02', user_id:'me', choice:0, voter_name:'Bo'},
+            {doodle_id:'poll', date:'2030-07-03', user_id:'a', choice:-1, voter_name:'Anna'}
         ];
     `, context);
     renderActualDoodles();
-    const card = elements.doodleList.children[0].children[2].children[0];
-    const [, yes, no] = card.children[0].children;
-    assert.equal(yes.children[1].text, '1');
-    assert.equal(no.children[1].text, '1');
+    const grid = elements.doodleList.children[0].children[2];
+    grid.scrollLeft = 120;
+    let table = grid.children[0];
+    let rows = table.children[2].children;
+    assert.equal(table.children[1].children[0].children[1].text, '20300702');
+    assert.deepEqual(rows[0].children[1].children[0].children.map(child => child.text), ['✓ 1', '? 1', '✕ 0']);
+    assert.equal(rows[1].children[0].text, 'Bo (dig)');
+    const [yes, maybe] = rows[1].children[1].children[0].children;
     assert.equal(yes.attributes['aria-pressed'], 'false');
-    assert.equal(no.attributes['aria-pressed'], 'true');
-    assert.equal(card.children[1].text, 'Kan: Anna');
-    assert.equal(card.children[2].text, 'Kan ikke: Bo');
+    assert.equal(maybe.attributes['aria-pressed'], 'true');
+    assert.equal(rows[2].children[0].text, 'Anna');
+    assert.equal(rows[2].children[1].children[0].attributes['aria-label'], 'Kan');
+    assert.equal(rows[2].children[2].children[0].attributes['aria-label'], 'Kan ikke');
     await yes.click();
     assert.equal(calls[0].args.p_choice, 1);
-    await no.click();
+    assert.equal(vm.runInContext("doodleScrollPositions.get('poll')", context), 120);
+    await maybe.click();
     assert.equal(calls[1].args.p_choice, null);
     vm.runInContext("doodles[0].result = 'completed'; doodleView = 'completed'", context);
     renderActualDoodles();
-    const closedRow = elements.doodleList.children[0].children[2].children[0].children[0];
-    assert.equal(closedRow.children[1].disabled, true);
-    assert.equal(closedRow.children[2].disabled, true);
+    table = elements.doodleList.children[0].children[2].children[0];
+    rows = table.children[2].children;
+    assert.equal(rows[1].children[1].children[0].attributes['aria-label'], 'Måske');
+    assert.equal(rows[1].children[2].children[0].attributes['aria-label'], 'Intet svar');
 });
 
 test('only admins create events; an event is saved separately from bookings', async () => {

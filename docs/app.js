@@ -376,7 +376,7 @@ function bindUi() {
     const help = {
         calendar: ['Kalender', 'Vælg datoer for at booke. Administratorer kan oprette begivenheder og vælge, om bookinger må overlappe dem.'],
         initiatives: ['Initiativer', 'Stem for eller imod inden fristen. Flere stemmer for end imod godkender initiativet; ellers afvises det.'],
-        doodles: ['Doodles', 'Stem på, hvilke datoer du kan eller ikke kan. Efter fristen vises afstemningen under Afsluttede.'],
+        doodles: ['Doodles', 'Vælg kan, måske eller kan ikke for hver dato. Tryk igen for at fjerne dit valg. Efter fristen vises afstemningen under Afsluttede.'],
         posts: ['Opslag', 'Del opslag og billeder, og svar på andres opslag. Brug kalenderen til at finde opslag fra en bestemt dag eller måned.'],
     };
     for (const button of document.querySelectorAll('.tab-help')) button.addEventListener('click', () => {
