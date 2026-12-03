@@ -11,16 +11,16 @@
     <link rel="icon" href="icons/logo.svg?v=2" type="image/svg+xml">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=2">
     <title>Ask Yggdrasil</title>
-    <link rel="stylesheet" href="styles.css?v=18">
+    <link rel="stylesheet" href="styles.css?v=19">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js"></script>
-    <script src="calendar-utils.js?v=6" defer></script>
+    <script src="calendar-utils.js?v=7" defer></script>
     <script src="projects-utils.js?v=5" defer></script>
     <script src="community-utils.js?v=2" defer></script>
-    <script src="app.js?v=13" defer></script>
+    <script src="app.js?v=14" defer></script>
     <script src="projects.js?v=11" defer></script>
-    <script src="community.js?v=4" defer></script>
-    <script src="doodles-events.js?v=6" defer></script>
+    <script src="community.js?v=5" defer></script>
+    <script src="doodles-events.js?v=7" defer></script>
 </head>
 <body>
 <svg aria-hidden="true" class="svg-definitions" xmlns="http://www.w3.org/2000/svg">
@@ -209,11 +209,11 @@
         <form id="bookingForm" novalidate>
             <div class="form-grid">
                 <div class="form-group">
-                    <label for="bookingStart">Fra (YYYYMMdd)</label>
+                    <label for="bookingStart">Fra</label>
                     <input id="bookingStart" type="text" inputmode="numeric" placeholder="YYYYMMdd" maxlength="8" autocomplete="off" required>
                 </div>
                 <div class="form-group">
-                    <label for="bookingEnd">Til (YYYYMMdd)</label>
+                    <label for="bookingEnd">Til</label>
                     <input id="bookingEnd" type="text" inputmode="numeric" placeholder="YYYYMMdd" maxlength="8" autocomplete="off" required>
                 </div>
                 <div class="form-group form-group-full">
@@ -239,8 +239,8 @@
             <div class="form-grid">
                 <div class="form-group form-group-full"><label for="eventTitle">Titel</label><input id="eventTitle" maxlength="120" required></div>
                 <div class="form-group form-group-full"><label for="eventDescription">Beskrivelse</label><textarea id="eventDescription" rows="3" maxlength="2000"></textarea></div>
-                <div class="form-group"><label for="eventStart">Fra (YYYYMMdd)</label><input id="eventStart" type="text" inputmode="numeric" placeholder="YYYYMMdd" maxlength="8" required></div>
-                <div class="form-group"><label for="eventEnd">Til (YYYYMMdd)</label><input id="eventEnd" type="text" inputmode="numeric" placeholder="YYYYMMdd" maxlength="8" required></div>
+                <div class="form-group"><label for="eventStart">Fra</label><input id="eventStart" type="text" inputmode="numeric" placeholder="YYYYMMdd" maxlength="8" required></div>
+                <div class="form-group"><label for="eventEnd">Til</label><input id="eventEnd" type="text" inputmode="numeric" placeholder="YYYYMMdd" maxlength="8" required></div>
             </div>
             <label class="event-overlap-option"><input id="eventAllowOverlap" type="checkbox" checked> Tillad bookinger på begivenhedens datoer</label>
             <p class="empty-note">Hvis dette fravælges, må begivenheden ikke overlappe en eksisterende booking, og ingen kan booke på dens datoer.</p>
@@ -256,7 +256,7 @@
         <form id="doodleForm">
             <div class="form-group"><label for="doodleTitle">Titel</label><input id="doodleTitle" maxlength="120" required></div>
             <div class="form-group"><label for="doodleDescription">Beskrivelse</label><textarea id="doodleDescription" rows="3" maxlength="2000"></textarea></div>
-            <div class="form-group"><label for="doodleDeadline">Fristdato (YYYYMMdd, dansk tid)</label><input id="doodleDeadline" type="text" inputmode="numeric" placeholder="YYYYMMdd" maxlength="8" required></div>
+            <div class="form-group"><label for="doodleDeadline">Fristdato (dansk tid)</label><input id="doodleDeadline" type="text" inputmode="numeric" placeholder="YYYYMMdd" maxlength="8" required></div>
             <div class="form-group"><label for="doodleDeadlineTime">Fristtidspunkt (dansk tid)</label><input id="doodleDeadlineTime" type="time" required><small>Ved skift til vintertid bruges det sidste af de to ens tidspunkter.</small></div>
             <fieldset class="doodle-dates-fieldset"><legend>Datoer</legend><div id="doodleDateInputs"></div><button id="addDoodleDate" class="today-btn" type="button">Tilføj dato</button></fieldset>
             <p id="doodleFormError" class="form-error" role="alert"></p>
@@ -356,7 +356,7 @@
                     <input id="ideaFormBudget" type="text" inputmode="decimal" placeholder="f.eks. 1500" autocomplete="off">
                 </div>
                 <div class="form-group">
-                    <label for="ideaFormStart">Forventet start (YYYYMMdd)</label>
+                    <label for="ideaFormStart">Forventet start</label>
                     <input id="ideaFormStart" type="text" inputmode="numeric" placeholder="YYYYMMdd" maxlength="8" autocomplete="off">
                 </div>
                 <div class="form-group form-group-full">
@@ -404,7 +404,7 @@
             <div class="form-grid">
                 <div class="form-group form-group-full"><label for="initiativeName">Titel</label><input id="initiativeName" maxlength="120" required></div>
                 <div class="form-group form-group-full"><label for="initiativeText">Beskrivelse</label><textarea id="initiativeText" rows="3" maxlength="2000"></textarea></div>
-                <div class="form-group"><label for="initiativeDeadline">Fristdato (YYYYMMdd, dansk tid)</label><input id="initiativeDeadline" type="text" inputmode="numeric" placeholder="YYYYMMdd" maxlength="8" required></div>
+                <div class="form-group"><label for="initiativeDeadline">Fristdato (dansk tid)</label><input id="initiativeDeadline" type="text" inputmode="numeric" placeholder="YYYYMMdd" maxlength="8" required></div>
                 <div class="form-group"><label for="initiativeDeadlineTime">Fristtidspunkt (dansk tid)</label><input id="initiativeDeadlineTime" type="time" required><small>Ved skift til vintertid bruges det sidste af de to ens tidspunkter.</small></div>
             </div>
             <p class="form-error" id="initiativeFormError" role="alert"></p>

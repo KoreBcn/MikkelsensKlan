@@ -9,7 +9,8 @@ The layout mirrors HomeFin: light green theme with a sticky header, logo, tab sw
 
 ### Date formatting
 
-- Display and accept full dates as `YYYYMMdd` (for example `20261203`), including dates in emails and date-time labels. Keep ISO dates and timestamps in the backend; convert at the interface boundary. Date-time values retain their time and applicable time zone.
+- Accept full dates as `YYYYMMdd` (for example `20261203`) and display them in that format, including in emails and date-time labels. Doodle date headings are an exception: use abbreviated Danish dates such as `3. dec. 2026`. Keep ISO dates and timestamps in the backend; convert at the interface boundary. Date-time values retain their time and applicable time zone.
+- All calendars, including date pickers, start on Monday and show ISO week numbers on the left.
 
 ### Calendar bookings
 

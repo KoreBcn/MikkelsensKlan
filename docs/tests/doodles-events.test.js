@@ -39,6 +39,7 @@ function setup() {
         isValidIsoDate: calendar.isValidIsoDate,
         parseDisplayDate: calendar.parseDisplayDate,
         formatDisplayDate: calendar.formatDisplayDate,
+        formatDoodleDate: calendar.formatDoodleDate,
         validateBookingDates: calendar.validateBookingDates,
         todayIso: () => '2030-01-01',
         bookerNameFromUser: () => 'Bo',
@@ -172,7 +173,7 @@ test('grid shows counts and individual votes, including maybe and closed polls',
     grid.scrollLeft = 120;
     let table = grid.children[0];
     let rows = table.children[2].children;
-    assert.equal(table.children[1].children[0].children[1].text, '20300702');
+    assert.equal(table.children[1].children[0].children[1].text, '2. jul. 2030');
     assert.deepEqual(rows[0].children[1].children[0].children.map(child => child.text), ['✓ 1', '? 1', '✕ 0']);
     assert.equal(rows[1].children[0].text, 'Bo (dig)');
     const [yes, maybe] = rows[1].children[1].children[0].children;

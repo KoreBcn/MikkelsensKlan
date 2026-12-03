@@ -75,9 +75,12 @@ function daysInRange(start, end) {
 
 // Weeks (Monday first) covering a month; days outside the month are flagged.
 function monthGrid(year, month) {
-    const first = new Date(year, month, 1);
+    const first = new Date(0);
+    first.setHours(0, 0, 0, 0);
+    first.setFullYear(year, month, 1);
     const offset = (first.getDay() + 6) % 7;
-    const cursor = new Date(year, month, 1 - offset);
+    const cursor = new Date(first);
+    cursor.setDate(1 - offset);
     const weeks = [];
     do {
         const week = [];
@@ -88,6 +91,25 @@ function monthGrid(year, month) {
         weeks.push(week);
     } while (cursor.getMonth() === month);
     return weeks;
+}
+
+function isoWeekNumber(isoDate) {
+    const [year, month, day] = isoDate.split('-').map(Number);
+    const date = new Date(0);
+    date.setUTCHours(0, 0, 0, 0);
+    date.setUTCFullYear(year, month - 1, day);
+    date.setUTCDate(date.getUTCDate() + 4 - (date.getUTCDay() || 7));
+    const yearStart = new Date(0);
+    yearStart.setUTCHours(0, 0, 0, 0);
+    yearStart.setUTCFullYear(date.getUTCFullYear(), 0, 1);
+    return Math.ceil(((date - yearStart) / 86400000 + 1) / 7);
+}
+
+function formatDoodleDate(isoDate) {
+    const [year, month, day] = isoDate.split('-').map(Number);
+    const date = new Date(0);
+    date.setUTCFullYear(year, month - 1, day);
+    return new Intl.DateTimeFormat('da-DK', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(date);
 }
 
 function validateBookingDates(start, end, { today, requireFuture }) {
@@ -121,6 +143,6 @@ if (typeof module !== 'undefined') {
     module.exports = {
         isAdminUser,
         isValidIsoDate, formatDisplayDate, parseDisplayDate, formatLocalDate, orderRange, rangesOverlap, findConflict, bookingOnDate, bookingsOnDate, canStartOn, nextDay,
-        daysInRange, monthGrid, validateBookingDates, bookerNameFromUser, colorForUser,
+        daysInRange, monthGrid, isoWeekNumber, formatDoodleDate, validateBookingDates, bookerNameFromUser, colorForUser,
     };
 }

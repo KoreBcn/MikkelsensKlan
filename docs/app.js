@@ -46,26 +46,114 @@ function showToast(message, kind = 'info') {
 
 const formatRange = (start, end) => (start === end ? formatDisplayDate(start) : `${formatDisplayDate(start)} → ${formatDisplayDate(end)}`);
 
+let datePickerSequence = 0;
+let openDatePicker = null;
+
+function closeDatePicker(restoreFocus = false) {
+    if (!openDatePicker) return false;
+    const { panel, button } = openDatePicker;
+    panel.hidden = true;
+    button.setAttribute('aria-expanded', 'false');
+    openDatePicker = null;
+    if (restoreFocus && !button.disabled) button.focus();
+    return true;
+}
+
 function addCompactDatePicker(input) {
     const wrapper = el('div', 'compact-date-field');
-    const picker = el('input', 'compact-date-picker');
-    picker.type = 'date';
-    picker.setAttribute('aria-label', `Vælg dato for ${input.getAttribute('aria-label') || input.labels[0].textContent}`);
+    const button = el('button', 'icon-btn compact-date-picker', '📅');
+    button.type = 'button';
+    button.setAttribute('aria-label', `Vælg dato for ${input.getAttribute('aria-label') || input.labels[0].textContent}`);
+    button.setAttribute('aria-expanded', 'false');
+    const panel = el('div', 'date-picker-panel');
+    panel.id = `date-picker-${++datePickerSequence}`;
+    panel.hidden = true;
+    panel.setAttribute('role', 'group');
+    panel.setAttribute('aria-label', 'Vælg dato');
+    button.setAttribute('aria-controls', panel.id);
     input.before(wrapper);
-    wrapper.append(input, picker);
-    const syncPicker = () => { picker.value = parseDisplayDate(input.value) || ''; };
-    picker.addEventListener('pointerdown', syncPicker);
-    picker.addEventListener('focus', syncPicker);
-    picker.addEventListener('change', () => {
-        input.value = formatDisplayDate(picker.value);
-        input.dispatchEvent(new Event('input', { bubbles: true }));
+    wrapper.append(input, button, panel);
+    let year;
+    let month;
+    const position = () => {
+        const rect = button.getBoundingClientRect();
+        const width = Math.min(320, window.innerWidth - 16);
+        panel.style.width = `${width}px`;
+        panel.style.left = `${Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8))}px`;
+        const height = panel.offsetHeight;
+        panel.style.top = `${Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - height - 8))}px`;
+    };
+    const renderPicker = () => {
+        panel.replaceChildren();
+        const toolbar = el('div', 'date-picker-toolbar');
+        const previous = el('button', 'icon-btn', '‹');
+        previous.type = 'button';
+        previous.setAttribute('aria-label', 'Forrige måned');
+        previous.disabled = year === 1 && month === 0;
+        const next = el('button', 'icon-btn', '›');
+        next.type = 'button';
+        next.setAttribute('aria-label', 'Næste måned');
+        next.disabled = year === 9999 && month === 11;
+        const shift = delta => {
+            month += delta;
+            if (month < 0) { year--; month = 11; }
+            if (month > 11) { year++; month = 0; }
+            renderPicker();
+            const sameButton = panel.querySelector(delta < 0 ? '[aria-label="Forrige måned"]' : '[aria-label="Næste måned"]');
+            (sameButton.disabled ? panel.querySelector('.date-picker-day:not(:disabled)') : sameButton).focus();
+        };
+        previous.addEventListener('click', () => shift(-1));
+        next.addEventListener('click', () => shift(1));
+        toolbar.append(previous, el('strong', '', `${MONTHS[month]} ${year}`), next);
+        panel.append(toolbar);
+        const grid = el('div', 'date-picker-grid');
+        grid.append(el('span', 'calendar-week-heading', 'Uge'));
+        for (const name of WEEKDAYS) grid.append(el('span', 'posts-calendar-weekday', name.slice(0, 1)));
+        const selected = parseDisplayDate(input.value);
+        for (const week of monthGrid(year, month)) {
+            const number = el('span', 'calendar-week-number', String(isoWeekNumber(week[0].date)));
+            number.setAttribute('aria-label', `Uge ${number.textContent}`);
+            grid.append(number);
+            for (const cell of week) {
+                const day = el('button', 'date-picker-day', String(cell.day));
+                day.type = 'button';
+                day.disabled = !isValidIsoDate(cell.date);
+                day.classList.toggle('outside', !cell.inMonth);
+                day.classList.toggle('selected', cell.date === selected);
+                day.setAttribute('aria-label', formatDisplayDate(cell.date));
+                day.setAttribute('aria-pressed', String(cell.date === selected));
+                day.addEventListener('click', () => {
+                    input.value = formatDisplayDate(cell.date);
+                    input.dispatchEvent(new Event('input', { bubbles: true }));
+                    closeDatePicker(true);
+                });
+                grid.append(day);
+            }
+        }
+        panel.append(grid);
+        position();
+    };
+    button.addEventListener('click', () => {
+        if (openDatePicker && openDatePicker.button === button) {
+            closeDatePicker();
+            return;
+        }
+        closeDatePicker();
+        const date = parseDisplayDate(input.value) || todayIso();
+        [year, month] = date.split('-').map(Number);
+        month--;
+        panel.hidden = false;
+        openDatePicker = { panel, button, position };
+        button.setAttribute('aria-expanded', 'true');
+        renderPicker();
     });
-    input.addEventListener('input', () => { picker.value = parseDisplayDate(input.value) || ''; });
 }
 
 function setCompactDateDisabled(input, disabled) {
     input.disabled = disabled;
-    input.parentElement.querySelector('.compact-date-picker').disabled = disabled;
+    const button = input.parentElement.querySelector('.compact-date-picker');
+    if (disabled && openDatePicker && openDatePicker.button === button) closeDatePicker();
+    button.disabled = disabled;
 }
 // Owners and admins may change a booking.
 const isOwner = booking => !!currentUser && (booking.user_id === currentUser.id || isAdminUser(currentUser));
@@ -110,12 +198,16 @@ function renderCalendar() {
     $('monthTitle').textContent = `${MONTHS[viewMonth]} ${viewYear}`;
     const calendar = $('calendar');
     calendar.replaceChildren();
+    calendar.append(el('div', 'calendar-week-heading', 'Uge'));
     for (const name of WEEKDAYS) calendar.append(el('div', 'weekday', name));
 
     const today = todayIso();
     const { start, end } = selection;
     const rangeEnd = end || start;
     for (const week of monthGrid(viewYear, viewMonth)) {
+        const number = el('span', 'calendar-week-number', String(isoWeekNumber(week[0].date)));
+        number.setAttribute('aria-label', `Uge ${number.textContent}`);
+        calendar.append(number);
         for (const cell of week) {
             const dayBookings = bookingsOnDate(bookings, cell.date);
             const dayEvents = specialEvents.filter(event => event.start_date <= cell.date && event.end_date >= cell.date);
@@ -245,6 +337,7 @@ function setModalError(message) {
 
 // Page scroll is locked while any dialog is open; Escape closes the topmost one.
 function syncModalLock() {
+    if (openDatePicker && !openDatePicker.button.closest('.modal-overlay.open')) closeDatePicker();
     document.body.classList.toggle('modal-open', !!document.querySelector('.modal-overlay.open'));
 }
 
@@ -389,7 +482,14 @@ function bindUi() {
     const closeTabHelp = () => { $('tabHelpModal').classList.remove('open'); syncModalLock(); };
     $('tabHelpClose').addEventListener('click', closeTabHelp);
     $('tabHelpModal').addEventListener('click', event => { if (event.target === $('tabHelpModal')) closeTabHelp(); });
-    document.addEventListener('keydown', event => { if (event.key === 'Escape') closeTopModal(); });
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && !closeDatePicker(true)) closeTopModal();
+    });
+    document.addEventListener('click', event => {
+        if (openDatePicker && !event.composedPath().includes(openDatePicker.panel) && !event.composedPath().includes(openDatePicker.button)) closeDatePicker();
+    });
+    document.addEventListener('scroll', () => { if (openDatePicker) openDatePicker.position(); }, true);
+    window.addEventListener('resize', () => { if (openDatePicker) openDatePicker.position(); });
     $('tabMenuToggle').addEventListener('click', () => setTabMenuOpen(!$('tabSwitcher').classList.contains('open')));
     $('tabSwitcher').addEventListener('click', event => {
         const button = event.target.closest('.tab-btn');

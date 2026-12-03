@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
-    findConflict, bookingOnDate, bookingsOnDate, canStartOn, orderRange, monthGrid, validateBookingDates, daysInRange, bookerNameFromUser,
+    findConflict, bookingOnDate, bookingsOnDate, canStartOn, orderRange, monthGrid, isoWeekNumber, formatDoodleDate, validateBookingDates, daysInRange, bookerNameFromUser,
 } = require('../calendar-utils.js');
 
 const active = (id, start, end) => ({ id, status: 'active', start_date: start, end_date: end });
@@ -61,6 +61,18 @@ test('monthGrid starts on Monday and pads full weeks', () => {
     assert.equal(weeks[0][1].date, '2026-12-01');
     assert.ok(weeks.every(week => week.length === 7));
     assert.equal(weeks.at(-1).at(-1).date, '2027-01-03');
+    assert.equal(monthGrid(1, 0)[0][0].date, '0001-01-01');
+});
+
+test('ISO week numbers handle year boundaries and week 53', () => {
+    for (const [date, week] of [['2020-12-28', 53], ['2021-01-03', 53], ['2021-01-04', 1], ['2024-12-30', 1], ['2027-01-01', 53]]) {
+        assert.equal(isoWeekNumber(date), week, date);
+    }
+});
+
+test('doodle dates use abbreviated Danish dates without time zone shifts', () => {
+    assert.equal(formatDoodleDate('2026-12-03'), '3. dec. 2026');
+    assert.equal(formatDoodleDate('2028-02-29'), '29. feb. 2028');
 });
 
 test('validateBookingDates enforces format, order and the future-only rule when requested', () => {

@@ -129,6 +129,8 @@ test('posts show comments inline, retain collapsed state, and offer owner icon a
     context.copenhagenDate = value => String(value).slice(0, 10);
     context.danishDateTime = value => value;
     context.formatDisplayDate = value => value.replace(/-/g, '');
+    context.monthGrid = require('../calendar-utils.js').monthGrid;
+    context.isoWeekNumber = require('../calendar-utils.js').isoWeekNumber;
     vm.runInContext(`
         renderCommunityPhotos = async () => {};
         postYear = 2030; postMonth = 6;
@@ -143,6 +145,8 @@ test('posts show comments inline, retain collapsed state, and offer owner icon a
     assert.equal(comments.children[0].children[1].text, 'Svar');
     assert.equal(actions.children[1].attributes['aria-label'], 'Rediger opslag');
     assert.equal(actions.children[2].attributes['aria-label'], 'Slet opslag');
+    assert.equal(elements.postsCalendar.children[8].text, '27');
+    assert.equal(elements.postsCalendar.children[9].text, '1');
     actions.children[3].click();
     assert.equal(comments.hidden, true);
     assert.equal(actions.children[3].attributes['aria-expanded'], 'false');

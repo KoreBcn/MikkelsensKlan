@@ -115,7 +115,7 @@ function renderDoodleGrid(poll) {
     participantHeading.scope = 'col';
     headings.append(participantHeading);
     for (const option of dates) {
-        const heading = el('th', '', formatDisplayDate(option.date));
+        const heading = el('th', '', formatDoodleDate(option.date));
         heading.scope = 'col';
         headings.append(heading);
     }
@@ -206,7 +206,7 @@ function addDoodleDate(value = '') {
     input.maxLength = 8;
     input.required = true;
     input.value = formatDisplayDate(value);
-    input.setAttribute('aria-label', 'Foreslået dato (YYYYMMdd)');
+    input.setAttribute('aria-label', 'Foreslået dato');
     const remove = el('button', 'icon-btn', '✕');
     remove.type = 'button';
     remove.setAttribute('aria-label', 'Fjern dato');

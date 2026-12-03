@@ -492,21 +492,27 @@ function renderPosts() {
     }
     const calendar = $('postsCalendar');
     calendar.replaceChildren();
+    calendar.append(el('span', 'calendar-week-heading', 'Uge'));
     for (const day of ['M', 'T', 'O', 'T', 'F', 'L', 'S']) calendar.append(el('span', 'posts-calendar-weekday', day));
-    const offset = (new Date(Date.UTC(postYear, postMonth, 1)).getUTCDay() + 6) % 7;
-    for (let i = 0; i < offset; i++) calendar.append(el('span'));
-    const count = new Date(Date.UTC(postYear, postMonth + 1, 0)).getUTCDate();
     const daysWithPosts = new Set(monthPosts.map(post => copenhagenDate(post.insert_time)));
-    for (let day = 1; day <= count; day++) {
-        const date = `${monthKey}-${String(day).padStart(2, '0')}`;
-        const button = el('button', 'posts-calendar-day', String(day));
-        button.type = 'button';
-        button.classList.toggle('has-posts', daysWithPosts.has(date));
-        button.classList.toggle('selected', postDay === date);
-        button.setAttribute('aria-label', `${formatDisplayDate(date)}${daysWithPosts.has(date) ? ', har opslag' : ''}`);
-        button.setAttribute('aria-pressed', String(postDay === date));
-        button.addEventListener('click', () => { postDay = date; renderPosts(); });
-        calendar.append(button);
+    for (const week of monthGrid(postYear, postMonth)) {
+        const number = el('span', 'calendar-week-number', String(isoWeekNumber(week[0].date)));
+        number.setAttribute('aria-label', `Uge ${number.textContent}`);
+        calendar.append(number);
+        for (const cell of week) {
+            if (!cell.inMonth) {
+                calendar.append(el('span'));
+                continue;
+            }
+            const button = el('button', 'posts-calendar-day', String(cell.day));
+            button.type = 'button';
+            button.classList.toggle('has-posts', daysWithPosts.has(cell.date));
+            button.classList.toggle('selected', postDay === cell.date);
+            button.setAttribute('aria-label', `${formatDisplayDate(cell.date)}${daysWithPosts.has(cell.date) ? ', har opslag' : ''}`);
+            button.setAttribute('aria-pressed', String(postDay === cell.date));
+            button.addEventListener('click', () => { postDay = cell.date; renderPosts(); });
+            calendar.append(button);
+        }
     }
 }
 
