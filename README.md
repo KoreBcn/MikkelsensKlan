@@ -2,6 +2,7 @@
 
 Private family app (about 10 users), mobile-first, hosted on GitHub Pages with Supabase as backend.
 The interface is in Danish and includes a calendar, projects, initiatives, doodles and posts.
+Dates are displayed and entered as `YYYYMMdd` (for example `20261203`); the database continues to store ISO dates and timestamps.
 
 ## Behaviour
 
@@ -12,7 +13,7 @@ The interface is in Danish and includes a calendar, projects, initiatives, doodl
 - Creating, cancelling or **changing the dates** of a booking emails every user. Comment-only edits send nothing.
 - **Projects** tab: anyone can add ideas (title, comments, budget, start date, time required) and vote once per idea (tap again to retract). Ideas rank by votes. Voter names appear in the idea details and when hovering over the idea or its vote button. Tap an idea for details and the dated comment history; only the author or an admin can edit or delete it. Re-run `db/schema.sql` to add the tables and voter-name function.
 - **Initiativer**: members can create initiatives with a title, description and deadline, comment with photos, and vote for or against directly in the list or in the details. Members can change their vote before the deadline. The server closes voting at the deadline: more positive than negative votes means approved; ties or no votes mean dismissed. Closed initiatives appear under **Afsluttede**. The creator or an admin can edit the initiative and extend the deadline to reopen it. Deadlines are entered in Danish time; nonexistent daylight-saving times are rejected and repeated times use the later occurrence.
-- **Doodles**: admins create polls with one or more distinct dates and a deadline. For each date, members can vote that they can or cannot attend, change or remove their vote until the database deadline, and see counts and names for both choices. Closed polls appear under **Afsluttede**. Closing a poll does not create an event.
+- **Doodles**: admins create polls with one or more distinct dates and a deadline. The creator or an admin can edit a poll, including a closed poll, and extend its deadline to reopen it. Votes on unchanged dates are preserved; removing a date deletes its votes after confirmation. For each date, members can vote that they can or cannot attend, change or remove their vote until the database deadline, and see counts and names for both choices. Closed polls appear under **Afsluttede**. Closing a poll does not create an event.
 - **Calendar events**: admins can create, edit or delete special events with a title, description and date range. Events appear on the calendar and in the monthly event list for everyone, independently of bookings: they may overlap bookings and do not send emails.
 - **Opslag**: members can create posts and reply with photos. Authors and admins can edit or delete their posts. The calendar marks dates with posts and filters by day or month, using creation dates in Danish time.
 - Wide screens (>1024px) show a left menu with the user and sign-out at the bottom.
@@ -32,7 +33,7 @@ The interface is in Danish and includes a calendar, projects, initiatives, doodl
 ## Setup
 
 1. Create a new Supabase project. In **SQL editor** run [db/schema.sql](db/schema.sql), then [db/community.sql](db/community.sql) and [db/doodles-events.sql](db/doodles-events.sql). Run the new scripts on existing deployments before using their features.
-   Re-run `db/doodles-events.sql` when upgrading to the for/against doodle votes; existing selections remain "can attend". Deploy the updated site at the same time because the vote API changes.
+   Re-run `db/doodles-events.sql` on existing deployments to enable doodle editing. Existing selections remain "can attend" when upgrading from the older vote format. Deploy the updated site at the same time.
 2. **Authentication → Users**: add each person manually (email + password, optionally `display_name` in user metadata). Disable public sign-ups in Authentication settings.
 3. Put the project URL and publishable key in [docs/supabase-config.js](docs/supabase-config.js).
 4. Email delivery uses [Resend](https://resend.com) (verify a sending domain), then:

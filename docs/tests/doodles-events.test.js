@@ -5,20 +5,22 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const calendar = require('../calendar-utils.js');
+const community = require('../community-utils.js');
 
 function setup() {
     const calls = [];
     const elements = {
         doodleTitle: { value: 'Planlægning' },
         doodleDescription: { value: 'Vælg en dato' },
-        doodleDeadline: { value: '2030-07-01T12:00' },
-        doodleDateInputs: { querySelectorAll: () => [{ value: '2030-07-02' }, { value: '2030-07-03' }] },
+        doodleDeadline: { value: '20300701' },
+        doodleDeadlineTime: { value: '12:00' },
+        doodleDateInputs: { querySelectorAll: () => [{ value: '20300702' }, { value: '20300703' }] },
         doodleFormError: { textContent: '' },
         doodleStatus: { textContent: '' },
         eventTitle: { value: 'Fælles arbejde' },
         eventDescription: { value: '' },
-        eventStart: { value: '2030-07-02' },
-        eventEnd: { value: '2030-07-03' },
+        eventStart: { value: '20300702' },
+        eventEnd: { value: '20300703' },
         eventError: { textContent: '' },
         eventSave: { disabled: false },
     };
@@ -34,9 +36,12 @@ function setup() {
         $: id => elements[id],
         isAdminUser: user => !!user && user.admin,
         isValidIsoDate: calendar.isValidIsoDate,
+        parseDisplayDate: calendar.parseDisplayDate,
+        formatDisplayDate: calendar.formatDisplayDate,
         validateBookingDates: calendar.validateBookingDates,
         todayIso: () => '2030-01-01',
-        copenhagenInstant: () => '2030-07-01T10:00:00.000Z',
+        copenhagenInstant: community.copenhagenInstant,
+        copenhagenInput: community.copenhagenInput,
         openCommunityModal() {}, closeCommunityModal() {},
         showToast() {}, window: { confirm: () => true },
     });
@@ -59,12 +64,67 @@ test('only admins create a poll, with distinct date choices', async () => {
     await submit('submitDoodle');
     assert.equal(calls[0].name, 'create_doodle');
     assert.deepEqual(Array.from(calls[0].args.p_dates), ['2030-07-02', '2030-07-03']);
-    elements.doodleDateInputs.querySelectorAll = () => [{ value: '2030-07-02' }, { value: '2030-07-02' }];
+    elements.doodleDateInputs.querySelectorAll = () => [{ value: '20300702' }, { value: '20300702' }];
     await submit('submitDoodle');
     assert.match(elements.doodleFormError.textContent, /gentagelser/);
     vm.runInContext('currentUser.admin = false', context);
     await submit('submitDoodle');
     assert.equal(calls.length, 1);
+});
+
+test('creator and admins can edit, preserve an unchanged deadline, and confirm date removal', async () => {
+    const { context, calls, elements, submit } = setup();
+    const renderStates = [];
+    context.renderDoodles = () => renderStates.push(vm.runInContext('doodleBusy', context));
+    vm.runInContext(`
+        currentUser.admin = false;
+        doodles = [{id:'poll', user_id:'me', deadline:'2030-07-01T10:00:45Z', result:'completed'}];
+        doodleDates = [{doodle_id:'poll', date:'2030-07-02'}, {doodle_id:'poll', date:'2030-07-04'}];
+        editingDoodleId = 'poll';
+    `, context);
+    context.window.confirm = () => false;
+    await submit('submitDoodle');
+    assert.equal(calls.length, 0);
+    context.window.confirm = () => true;
+    await submit('submitDoodle');
+    assert.equal(calls[0].name, 'update_doodle');
+    assert.equal(calls[0].args.p_doodle_id, 'poll');
+    assert.equal(calls[0].args.p_deadline, '2030-07-01T10:00:45Z');
+    assert.deepEqual(Array.from(calls[0].args.p_dates), ['2030-07-02', '2030-07-03']);
+    assert.equal(renderStates.at(-1), false);
+    vm.runInContext("currentUser.id = 'other'", context);
+    await submit('submitDoodle');
+    assert.equal(calls.length, 1);
+    vm.runInContext('currentUser.admin = true', context);
+    elements.doodleDeadline.value = '20300702';
+    await submit('submitDoodle');
+    assert.equal(calls[1].name, 'update_doodle');
+    assert.equal(calls[1].args.p_deadline, '2030-07-02T10:00:00.000Z');
+});
+
+test('editing fills the form with existing fields and date choices', () => {
+    const { context, elements } = setup();
+    const dates = [];
+    elements.doodleForm = { reset() {} };
+    elements.doodleDateInputs.replaceChildren = () => { dates.length = 0; };
+    elements.doodleFormTitle = { textContent: '' };
+    elements.doodleSave = { textContent: '' };
+    elements.doodleTitle.focus = () => {};
+    context.addDoodleDate = date => dates.push(date);
+    vm.runInContext(`
+        currentUser.admin = false;
+        doodleDates = [{doodle_id:'poll', date:'2030-07-02'}, {doodle_id:'poll', date:'2030-07-03'}];
+        openDoodleForm({id:'poll', user_id:'me', title:'Fest', description:'Hej', deadline:'2030-07-01T10:00:00Z'});
+    `, context);
+    assert.equal(elements.doodleFormTitle.textContent, 'Rediger afstemning');
+    assert.equal(elements.doodleTitle.value, 'Fest');
+    assert.equal(elements.doodleDescription.value, 'Hej');
+    assert.equal(elements.doodleDeadline.value, '20300701');
+    assert.equal(elements.doodleDeadlineTime.value, '12:00');
+    assert.deepEqual(dates, ['2030-07-02', '2030-07-03']);
+    assert.equal(elements.doodleSave.textContent, 'Gem');
+    vm.runInContext("openDoodleForm({id:'other', user_id:'other'})", context);
+    assert.equal(elements.doodleTitle.value, 'Fest');
 });
 
 test('members can change or remove their choice for each date until closing', async () => {
@@ -129,10 +189,10 @@ test('only admins create events; an event is saved separately from bookings', as
     await submit('submitEvent');
     assert.equal(calls.length, 0);
     vm.runInContext('currentUser.admin = true', context);
-    elements.eventEnd.value = '2030-07-01';
+    elements.eventEnd.value = '20300701';
     await submit('submitEvent');
     assert.match(elements.eventError.textContent, /før/);
-    elements.eventEnd.value = '2030-07-03';
+    elements.eventEnd.value = '20300703';
     await submit('submitEvent');
     assert.equal(calls.length, 1);
     assert.equal(calls[0].table, 'special_events');

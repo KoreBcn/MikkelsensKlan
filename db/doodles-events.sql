@@ -109,6 +109,40 @@ end $$;
 revoke all on function public.create_doodle(text, text, timestamptz, date[]) from public, anon;
 grant execute on function public.create_doodle(text, text, timestamptz, date[]) to authenticated;
 
+-- Update the poll and date choices together, preserving votes on unchanged dates.
+create or replace function public.update_doodle(
+    p_doodle_id uuid, p_title text, p_description text, p_deadline timestamptz, p_dates date[]
+)
+returns void language plpgsql security definer set search_path = '' as $$
+declare owner_id uuid;
+begin
+    if auth.uid() is null then
+        raise exception 'Login er påkrævet' using errcode = '42501';
+    end if;
+    select user_id into owner_id from public.doodles where id = p_doodle_id for update;
+    if not found then
+        raise exception 'Afstemningen findes ikke' using errcode = '22023';
+    end if;
+    if owner_id <> auth.uid() and not public.is_admin() then
+        raise exception 'Kun opretteren eller en administrator kan redigere afstemningen' using errcode = '42501';
+    end if;
+    if p_deadline is null then
+        raise exception 'Vælg en gyldig frist' using errcode = '22023';
+    end if;
+    if p_dates is null or cardinality(p_dates) = 0 or array_position(p_dates, null) is not null
+       or (select count(distinct d) from unnest(p_dates) as dates(d)) <> cardinality(p_dates) then
+        raise exception 'Vælg mindst én dato uden gentagelser' using errcode = '22023';
+    end if;
+    update public.doodles set title = p_title, description = coalesce(p_description, ''), deadline = p_deadline
+        where id = p_doodle_id;
+    delete from public.doodle_dates where doodle_id = p_doodle_id and not (date = any(p_dates));
+    insert into public.doodle_dates (doodle_id, date)
+        select p_doodle_id, d from unnest(p_dates) as dates(d)
+        on conflict (doodle_id, date) do nothing;
+end $$;
+revoke all on function public.update_doodle(uuid, text, text, timestamptz, date[]) from public, anon;
+grant execute on function public.update_doodle(uuid, text, text, timestamptz, date[]) to authenticated;
+
 -- Lock the parent while checking its deadline so late requests cannot change a closed vote.
 drop function if exists public.set_doodle_vote(uuid, date, boolean);
 create or replace function public.set_doodle_vote(p_doodle_id uuid, p_date date, p_choice smallint)

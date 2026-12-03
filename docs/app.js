@@ -30,7 +30,29 @@ function showToast(message, kind = 'info') {
     showToast.timer = setTimeout(() => toast.classList.remove('show'), 3500);
 }
 
-const formatRange = (start, end) => (start === end ? start : `${start} → ${end}`);
+const formatRange = (start, end) => (start === end ? formatDisplayDate(start) : `${formatDisplayDate(start)} → ${formatDisplayDate(end)}`);
+
+function addCompactDatePicker(input) {
+    const wrapper = el('div', 'compact-date-field');
+    const picker = el('input', 'compact-date-picker');
+    picker.type = 'date';
+    picker.setAttribute('aria-label', `Vælg dato for ${input.getAttribute('aria-label') || input.labels[0].textContent}`);
+    input.before(wrapper);
+    wrapper.append(input, picker);
+    const syncPicker = () => { picker.value = parseDisplayDate(input.value) || ''; };
+    picker.addEventListener('pointerdown', syncPicker);
+    picker.addEventListener('focus', syncPicker);
+    picker.addEventListener('change', () => {
+        input.value = formatDisplayDate(picker.value);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    input.addEventListener('input', () => { picker.value = parseDisplayDate(input.value) || ''; });
+}
+
+function setCompactDateDisabled(input, disabled) {
+    input.disabled = disabled;
+    input.parentElement.querySelector('.compact-date-picker').disabled = disabled;
+}
 // Owners and admins may change a booking.
 const isOwner = booking => !!currentUser && (booking.user_id === currentUser.id || isAdminUser(currentUser));
 const userColor = booking => `hsl(${colorForUser(booking.user_id)} 55% 38%)`;
@@ -102,9 +124,9 @@ function renderCalendar() {
                     button.style.setProperty('--booking-color-2', colors[1]);
                 }
                 for (const b of dayBookings) button.append(el('span', 'day-name', b.booker_name));
-                button.setAttribute('aria-label', `${cell.date}, booket af ${dayBookings.map(b => b.booker_name).join(' og ')}`);
+                button.setAttribute('aria-label', `${formatDisplayDate(cell.date)}, booket af ${dayBookings.map(b => b.booker_name).join(' og ')}`);
             } else {
-                button.setAttribute('aria-label', `${cell.date}, ledig`);
+                button.setAttribute('aria-label', `${formatDisplayDate(cell.date)}, ledig`);
             }
             if (dayEvents.length) {
                 for (const event of dayEvents) button.append(el('span', 'day-event', `◆ ${event.title}`));
@@ -213,10 +235,11 @@ function openBookingModal(booking) {
     $('bookingModalTitle').textContent = !booking ? 'Ny booking' : readOnly ? 'Booking' : 'Rediger booking';
     $('bookingOwner').textContent = booking ? `Booket af ${booking.booker_name}` : '';
     $('bookingOwner').hidden = !booking;
-    $('bookingStart').value = booking ? booking.start_date : selection.start;
-    $('bookingEnd').value = booking ? booking.end_date : (selection.end || selection.start);
+    $('bookingStart').value = formatDisplayDate(booking ? booking.start_date : selection.start);
+    $('bookingEnd').value = formatDisplayDate(booking ? booking.end_date : (selection.end || selection.start));
     $('bookingComment').value = booking ? booking.comment : '';
-    for (const id of ['bookingStart', 'bookingEnd', 'bookingComment']) $(id).disabled = readOnly;
+    for (const id of ['bookingStart', 'bookingEnd']) setCompactDateDisabled($(id), readOnly);
+    $('bookingComment').disabled = readOnly;
     $('bookingSubmit').hidden = readOnly;
     $('bookingSubmit').textContent = booking ? 'Gem' : 'Book';
     $('bookingCancelBooking').hidden = !booking || readOnly;
@@ -235,8 +258,8 @@ function closeBookingModal() {
 async function submitBooking(event) {
     event.preventDefault();
     if (busy) return;
-    const start = $('bookingStart').value.trim();
-    const end = $('bookingEnd').value.trim();
+    const start = parseDisplayDate($('bookingStart').value);
+    const end = parseDisplayDate($('bookingEnd').value);
     const comment = $('bookingComment').value.trim();
 
     // Only enforce "not in the past" when the dates are new or changed, so old bookings stay editable.
@@ -316,6 +339,7 @@ function switchTab(tab) {
 }
 
 function bindUi() {
+    for (const id of ['bookingStart', 'bookingEnd', 'eventStart', 'eventEnd', 'ideaFormStart', 'initiativeDeadline', 'doodleDeadline']) addCompactDatePicker($(id));
     $('prevMonth').addEventListener('click', () => shiftMonth(-1));
     $('nextMonth').addEventListener('click', () => shiftMonth(1));
     $('todayBtn').addEventListener('click', goToToday);

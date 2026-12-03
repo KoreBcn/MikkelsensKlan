@@ -244,6 +244,7 @@ body:not(.calendar-active) .selection-bar { display: none; }
 .doodle-dates-fieldset { border: 0; margin-top: 0.75rem; }
 .doodle-dates-fieldset legend { font-weight: 600; }
 .doodle-date-row { display: flex; gap: 0.5rem; align-items: center; margin: 0.4rem 0; }
+.doodle-date-row .compact-date-field { flex: 1; }
 .doodle-date-row input { flex: 1; min-width: 0; min-height: var(--tap); padding: 0.5rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--input-bg); color: var(--text); font: inherit; }
 .calendar-event-toolbar { display: flex; justify-content: flex-end; margin-bottom: 0.5rem; }
 .calendar-event-toolbar:has(button[hidden]) { display: none; }
@@ -371,6 +372,11 @@ div.booking-item:hover { border-color: var(--border); border-left-color: var(--b
 .form-group label { font-size: 0.85rem; font-weight: 600; }
 .form-group-full { grid-column: 1 / -1; }
 .form-group input:disabled, .form-group textarea:disabled { opacity: 0.8; }
+.compact-date-field { display: flex; gap: 0.4rem; min-width: 0; }
+.compact-date-field > input:first-child { flex: 1; min-width: 0; width: 0; }
+.compact-date-field > .compact-date-picker { flex: 0 0 var(--tap); width: var(--tap); min-width: var(--tap); padding: 0; color: transparent; cursor: pointer; }
+.compact-date-picker::-webkit-datetime-edit { display: none; }
+.compact-date-picker::-webkit-calendar-picker-indicator { margin: auto; cursor: pointer; }
 .form-error { min-height: 1.2rem; margin-top: 0.5rem; color: var(--danger); font-size: 0.85rem; }
 .modal-actions { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 0.5rem; }
 .modal-actions .btn-primary { margin-left: auto; min-width: 7rem; }

@@ -23,12 +23,12 @@ function formatVoters(votes, ideaId) {
     return names.length ? `Stemmer fra: ${names.join(', ')}` : 'Ingen stemmer endnu';
 }
 
-// Local "YYYY-MM-DD HH:mm" for a timestamp from the database.
+// Local date and time for a timestamp from the database.
 function formatDateTime(value) {
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return '';
     const pad = n => String(n).padStart(2, '0');
-    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    return `${String(date.getFullYear()).padStart(4, '0')}${pad(date.getMonth() + 1)}${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 function formatBudget(value) {
@@ -53,8 +53,9 @@ function parseIdeaForm({ title, comments, budget, startDate, timeRequired, statu
         if (!Number.isFinite(estimatedBudget) || estimatedBudget < 0) return { error: 'Budgettet skal være et positivt tal.' };
     }
 
-    const start = String(startDate || '').trim();
-    if (start && !isValidIsoDate(start)) return { error: 'Brug startdatoformatet ÅÅÅÅ-MM-DD.' };
+    const startText = String(startDate || '').trim();
+    const start = startText ? parseDisplayDate(startText) : null;
+    if (startText && !start) return { error: 'Brug startdatoformatet YYYYMMdd.' };
 
     return {
         value: {
@@ -69,7 +70,7 @@ function parseIdeaForm({ title, comments, budget, startDate, timeRequired, statu
 }
 
 if (typeof module !== 'undefined') {
-    const { isValidIsoDate: validator } = require('./calendar-utils.js');
-    global.isValidIsoDate = validator;
+    const { parseDisplayDate: parser } = require('./calendar-utils.js');
+    global.parseDisplayDate = parser;
     module.exports = { rankIdeas, voterNames, formatVoters, formatDateTime, formatBudget, parseIdeaForm, IDEA_STATUSES };
 }

@@ -27,13 +27,13 @@ function copenhagenInstant(value) {
 }
 
 function danishDateTime(value) {
-    return new Intl.DateTimeFormat('da-DK', {
-        timeZone: 'Europe/Copenhagen', dateStyle: 'medium', timeStyle: 'short',
-    }).format(new Date(value));
+    const local = copenhagenInput(value);
+    return `${formatDisplayDate(local.slice(0, 10))} ${local.slice(11)}`;
 }
 
 if (typeof module !== 'undefined') {
-    const { isValidIsoDate: validator } = require('./calendar-utils.js');
+    const { isValidIsoDate: validator, formatDisplayDate: formatter } = require('./calendar-utils.js');
     global.isValidIsoDate = validator;
+    global.formatDisplayDate = formatter;
     module.exports = { copenhagenInput, copenhagenDate, copenhagenInstant, danishDateTime };
 }

@@ -300,7 +300,9 @@ function openInitiativeForm(item) {
     $('initiativeFormTitle').textContent = item ? 'Rediger initiativ' : 'Nyt initiativ';
     $('initiativeName').value = item ? item.title : '';
     $('initiativeText').value = item ? item.comments : '';
-    $('initiativeDeadline').value = item ? copenhagenInput(item.deadline) : '';
+    const deadline = item ? copenhagenInput(item.deadline) : '';
+    $('initiativeDeadline').value = deadline ? formatDisplayDate(deadline.slice(0, 10)) : '';
+    $('initiativeDeadlineTime').value = deadline ? deadline.slice(11) : '';
     $('initiativeFormError').textContent = '';
     openCommunityModal('initiativeFormModal');
     $('initiativeName').focus();
@@ -313,8 +315,10 @@ async function submitInitiative(event) {
         title: $('initiativeName').value, comments: $('initiativeText').value,
     });
     const previous = initiatives.find(item => item.id === editingInitiativeId);
-    const deadline = previous && copenhagenInput(previous.deadline) === $('initiativeDeadline').value
-        ? previous.deadline : copenhagenInstant($('initiativeDeadline').value);
+    const date = parseDisplayDate($('initiativeDeadline').value);
+    const localDeadline = date ? `${date}T${$('initiativeDeadlineTime').value}` : '';
+    const deadline = previous && copenhagenInput(previous.deadline) === localDeadline
+        ? previous.deadline : copenhagenInstant(localDeadline);
     if (parsed.error || !deadline) {
         $('initiativeFormError').textContent = parsed.error || 'Vælg en gyldig frist i dansk tid. Tidspunktet findes ikke ved skift til sommertid.';
         return;
@@ -431,7 +435,7 @@ function renderPosts() {
     const title = new Intl.DateTimeFormat('da-DK', { month: 'long', year: 'numeric', timeZone: 'UTC' })
         .format(new Date(Date.UTC(postYear, postMonth, 1)));
     $('postsMonthTitle').textContent = title;
-    $('postsHeading').textContent = postDay ? `${postDay.slice(8)}. ${title}` : title;
+    $('postsHeading').textContent = postDay ? formatDisplayDate(postDay) : title;
     $('postsShowMonth').hidden = !postDay;
     const monthPosts = posts.filter(post => copenhagenDate(post.insert_time).startsWith(monthKey));
     const visible = monthPosts.filter(post => !postDay || copenhagenDate(post.insert_time) === postDay);
@@ -465,7 +469,7 @@ function renderPosts() {
         button.type = 'button';
         button.classList.toggle('has-posts', daysWithPosts.has(date));
         button.classList.toggle('selected', postDay === date);
-        button.setAttribute('aria-label', `${day}. ${title}${daysWithPosts.has(date) ? ', har opslag' : ''}`);
+        button.setAttribute('aria-label', `${formatDisplayDate(date)}${daysWithPosts.has(date) ? ', har opslag' : ''}`);
         button.setAttribute('aria-pressed', String(postDay === date));
         button.addEventListener('click', () => { postDay = date; renderPosts(); });
         calendar.append(button);

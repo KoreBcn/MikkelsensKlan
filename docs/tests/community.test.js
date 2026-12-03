@@ -89,11 +89,13 @@ test('initiative forms save only the title, description and deadline', async () 
     const elements = {
         initiativeName: { value: '  Titel  ' },
         initiativeText: { value: '  Beskrivelse  ' },
-        initiativeDeadline: { value: '2030-07-01T12:00' },
+        initiativeDeadline: { value: '20300701' },
+        initiativeDeadlineTime: { value: '12:00' },
         initiativeFormError: { textContent: '' },
     };
     context.$ = id => elements[id];
     context.parseIdeaForm = require('../projects-utils.js').parseIdeaForm;
+    context.parseDisplayDate = require('../calendar-utils.js').parseDisplayDate;
     context.copenhagenInstant = () => '2030-07-01T10:00:00.000Z';
     context.bookerNameFromUser = () => 'Anna';
     vm.runInContext('closeCommunityModal = () => {}', context);

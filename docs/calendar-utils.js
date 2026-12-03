@@ -9,6 +9,17 @@ function isValidIsoDate(value) {
     return day >= 1 && day <= days[month - 1];
 }
 
+function formatDisplayDate(isoDate) {
+    return isoDate ? isoDate.replace(/-/g, '') : '';
+}
+
+function parseDisplayDate(value) {
+    const text = String(value || '').trim();
+    if (!/^\d{8}$/.test(text)) return null;
+    const isoDate = `${text.slice(0, 4)}-${text.slice(4, 6)}-${text.slice(6, 8)}`;
+    return isValidIsoDate(isoDate) ? isoDate : null;
+}
+
 function formatLocalDate(date) {
     const pad = value => String(value).padStart(2, '0');
     return `${String(date.getFullYear()).padStart(4, '0')}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -80,7 +91,7 @@ function monthGrid(year, month) {
 }
 
 function validateBookingDates(start, end, { today, requireFuture }) {
-    if (!isValidIsoDate(start) || !isValidIsoDate(end)) return 'Brug datoformatet ÅÅÅÅ-MM-DD.';
+    if (!isValidIsoDate(start) || !isValidIsoDate(end)) return 'Brug datoformatet YYYYMMdd.';
     if (end < start) return 'Slutdatoen kan ikke ligge før startdatoen.';
     if (requireFuture && start < today) return 'Bookinger kan ikke starte i fortiden.';
     return '';
@@ -109,7 +120,7 @@ function isAdminUser(user) {
 if (typeof module !== 'undefined') {
     module.exports = {
         isAdminUser,
-        isValidIsoDate, formatLocalDate, orderRange, rangesOverlap,         findConflict, bookingOnDate, bookingsOnDate, canStartOn, nextDay,
+        isValidIsoDate, formatDisplayDate, parseDisplayDate, formatLocalDate, orderRange, rangesOverlap, findConflict, bookingOnDate, bookingsOnDate, canStartOn, nextDay,
         daysInRange, monthGrid, validateBookingDates, bookerNameFromUser, colorForUser,
     };
 }

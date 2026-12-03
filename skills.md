@@ -7,6 +7,10 @@ takes precedence over this guidance.
 
 The layout mirrors HomeFin: dark sticky header with logo, tab switcher (burger on mobile) and an icon-only sign-out button.
 
+### Date formatting
+
+- Display and accept full dates as `YYYYMMdd` (for example `20261203`), including dates in emails and date-time labels. Keep ISO dates and timestamps in the backend; convert at the interface boundary. Date-time values retain their time and applicable time zone.
+
 ### Calendar bookings
 
 - Bookings are full days with an inclusive start and end date. Two active bookings never overlap; this is enforced by the database (exclusion constraint) and mirrored in the UI for fast feedback.

@@ -6,6 +6,7 @@ let doodleVotes = [];
 let doodleView = 'voting';
 let doodleTimer = null;
 let doodleBusy = false;
+let editingDoodleId = null;
 let specialEvents = [];
 let editingEventId = null;
 let eventBusy = false;
@@ -17,6 +18,7 @@ function resetDoodlesEvents() {
     doodleVotes = [];
     specialEvents = [];
     doodleView = 'voting';
+    editingDoodleId = null;
     editingEventId = null;
     $('doodleVotingTab').classList.add('active');
     $('doodleCompletedTab').classList.remove('active');
@@ -70,7 +72,7 @@ function renderDoodles() {
             const votes = doodleVotes.filter(vote => vote.doodle_id === poll.id && vote.date === option.date);
             const optionCard = el('div', 'doodle-option');
             const row = el('div', 'doodle-option-row');
-            row.append(el('strong', 'doodle-date', option.date));
+            row.append(el('strong', 'doodle-date', formatDisplayDate(option.date)));
             for (const [choice, label, arrow, color] of [
                 [1, 'Kan', '▲', 'initiative-positive'], [-1, 'Kan ikke', '▼', 'initiative-negative'],
             ]) {
@@ -81,7 +83,7 @@ function renderDoodles() {
                 button.disabled = poll.result !== 'voting' || doodleBusy;
                 button.classList.toggle('voted', selected);
                 button.setAttribute('aria-pressed', String(selected));
-                button.setAttribute('aria-label', `${label}: ${option.date}, ${poll.title}, ${matching.length} stemmer`);
+                button.setAttribute('aria-label', `${label}: ${formatDisplayDate(option.date)}, ${poll.title}, ${matching.length} stemmer`);
                 button.title = `${label} (${matching.length})`;
                 button.append(el('span', 'vote-arrow', arrow), el('span', 'vote-count', String(matching.length)));
                 button.addEventListener('click', () => setDoodleVote(poll.id, option.date, selected ? null : choice));
@@ -95,6 +97,12 @@ function renderDoodles() {
             options.append(optionCard);
         }
         item.append(options);
+        if (isAdminUser(currentUser) || poll.user_id === currentUser.id) {
+            const edit = el('button', 'today-btn', 'Rediger');
+            edit.type = 'button';
+            edit.addEventListener('click', () => openDoodleForm(poll));
+            item.append(edit);
+        }
         if (isAdminUser(currentUser)) {
             const remove = el('button', 'today-btn doodle-delete', 'Slet afstemning');
             remove.type = 'button';
@@ -124,24 +132,40 @@ async function setDoodleVote(id, date, choice) {
 
 function addDoodleDate(value = '') {
     const row = el('div', 'doodle-date-row');
-    const input = el('input');
-    input.type = 'date';
+    const input = el('input', 'doodle-date-input');
+    input.type = 'text';
+    input.inputMode = 'numeric';
+    input.placeholder = 'YYYYMMdd';
+    input.maxLength = 8;
     input.required = true;
-    input.value = value;
-    input.setAttribute('aria-label', 'Foreslået dato');
+    input.value = formatDisplayDate(value);
+    input.setAttribute('aria-label', 'Foreslået dato (YYYYMMdd)');
     const remove = el('button', 'icon-btn', '✕');
     remove.type = 'button';
     remove.setAttribute('aria-label', 'Fjern dato');
     remove.addEventListener('click', () => row.remove());
     row.append(input, remove);
     $('doodleDateInputs').append(row);
+    addCompactDatePicker(input);
 }
 
-function openDoodleForm() {
-    if (!isAdminUser(currentUser)) return;
+function openDoodleForm(poll = null) {
+    if (!currentUser || (poll ? !isAdminUser(currentUser) && poll.user_id !== currentUser.id : !isAdminUser(currentUser))) return;
+    editingDoodleId = poll ? poll.id : null;
     $('doodleForm').reset();
     $('doodleDateInputs').replaceChildren();
-    addDoodleDate();
+    $('doodleFormTitle').textContent = poll ? 'Rediger afstemning' : 'Ny afstemning';
+    $('doodleSave').textContent = poll ? 'Gem' : 'Opret';
+    if (poll) {
+        $('doodleTitle').value = poll.title;
+        $('doodleDescription').value = poll.description;
+        const deadline = copenhagenInput(poll.deadline);
+        $('doodleDeadline').value = formatDisplayDate(deadline.slice(0, 10));
+        $('doodleDeadlineTime').value = deadline.slice(11);
+        for (const option of doodleDates.filter(date => date.doodle_id === poll.id)) addDoodleDate(option.date);
+    } else {
+        addDoodleDate();
+    }
     $('doodleFormError').textContent = '';
     openCommunityModal('doodleFormModal');
     $('doodleTitle').focus();
@@ -149,33 +173,47 @@ function openDoodleForm() {
 
 async function submitDoodle(event) {
     event.preventDefault();
-    if (!isAdminUser(currentUser) || doodleBusy) return;
+    const previous = doodles.find(poll => poll.id === editingDoodleId);
+    if (!currentUser || doodleBusy || (editingDoodleId
+        ? !previous || (!isAdminUser(currentUser) && previous.user_id !== currentUser.id)
+        : !isAdminUser(currentUser))) return;
     const title = $('doodleTitle').value.trim();
     const description = $('doodleDescription').value.trim();
-    const deadline = copenhagenInstant($('doodleDeadline').value);
-    const dates = [...$('doodleDateInputs').querySelectorAll('input')].map(input => input.value);
+    const deadlineDate = parseDisplayDate($('doodleDeadline').value);
+    const localDeadline = deadlineDate ? `${deadlineDate}T${$('doodleDeadlineTime').value}` : '';
+    const deadline = previous && copenhagenInput(previous.deadline) === localDeadline
+        ? previous.deadline : copenhagenInstant(localDeadline);
+    const dates = [...$('doodleDateInputs').querySelectorAll('.doodle-date-input')].map(input => parseDisplayDate(input.value));
     if (!title) return $('doodleFormError').textContent = 'Skriv en titel.';
     if (!deadline) return $('doodleFormError').textContent = 'Vælg en gyldig frist i dansk tid.';
     if (!dates.length || dates.some(date => !isValidIsoDate(date)) || new Set(dates).size !== dates.length) {
         return $('doodleFormError').textContent = 'Vælg mindst én gyldig dato uden gentagelser.';
     }
+    if (previous && doodleDates.some(option => option.doodle_id === previous.id && !dates.includes(option.date))
+        && !window.confirm('Fjernede datoer og deres stemmer slettes. Vil du fortsætte?')) return;
     doodleBusy = true;
     const button = event.currentTarget.querySelector('button[type="submit"]');
     button.disabled = true;
     try {
-        const { error } = await supabaseClient.rpc('create_doodle', {
-            p_title: title, p_description: description, p_deadline: deadline, p_dates: dates,
-        });
+        const values = { p_title: title, p_description: description, p_deadline: deadline, p_dates: dates };
+        const { error } = editingDoodleId
+            ? await supabaseClient.rpc('update_doodle', { p_doodle_id: editingDoodleId, ...values })
+            : await supabaseClient.rpc('create_doodle', values);
         if (error) {
-            $('doodleFormError').textContent = `Afstemningen kunne ikke oprettes: ${error.message}`;
+            $('doodleFormError').textContent = `Afstemningen kunne ikke gemmes: ${error.message}`;
             return;
         }
         closeCommunityModal('doodleFormModal');
-        setDoodleView('voting');
         await loadDoodles();
+        if (!previous) setDoodleView('voting');
+        else {
+            const updated = doodles.find(poll => poll.id === previous.id);
+            if (updated) setDoodleView(updated.result);
+        }
     } finally {
         button.disabled = false;
         doodleBusy = false;
+        if (currentUser) renderDoodles();
     }
 }
 
@@ -228,9 +266,10 @@ function openEventForm(event) {
     $('eventFormTitle').textContent = event ? (admin ? 'Rediger begivenhed' : 'Begivenhed') : 'Ny begivenhed';
     $('eventTitle').value = event ? event.title : '';
     $('eventDescription').value = event ? event.description : '';
-    $('eventStart').value = event ? event.start_date : '';
-    $('eventEnd').value = event ? event.end_date : '';
-    for (const id of ['eventTitle', 'eventDescription', 'eventStart', 'eventEnd']) $(id).disabled = !admin;
+    $('eventStart').value = event ? formatDisplayDate(event.start_date) : '';
+    $('eventEnd').value = event ? formatDisplayDate(event.end_date) : '';
+    for (const id of ['eventTitle', 'eventDescription']) $(id).disabled = !admin;
+    for (const id of ['eventStart', 'eventEnd']) setCompactDateDisabled($(id), !admin);
     $('eventDelete').hidden = !admin || !event;
     $('eventSave').hidden = !admin;
     $('eventError').textContent = '';
@@ -243,8 +282,8 @@ async function submitEvent(event) {
     if (!isAdminUser(currentUser) || eventBusy) return;
     const title = $('eventTitle').value.trim();
     const description = $('eventDescription').value.trim();
-    const start_date = $('eventStart').value;
-    const end_date = $('eventEnd').value;
+    const start_date = parseDisplayDate($('eventStart').value);
+    const end_date = parseDisplayDate($('eventEnd').value);
     if (!title) return $('eventError').textContent = 'Skriv en titel.';
     const invalid = validateBookingDates(start_date, end_date, { today: todayIso(), requireFuture: false });
     if (invalid) return $('eventError').textContent = invalid;
@@ -281,7 +320,7 @@ async function deleteEvent() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-    $('newDoodleBtn').addEventListener('click', openDoodleForm);
+    $('newDoodleBtn').addEventListener('click', () => openDoodleForm());
     $('doodleVotingTab').addEventListener('click', () => setDoodleView('voting'));
     $('doodleCompletedTab').addEventListener('click', () => setDoodleView('completed'));
     $('addDoodleDate').addEventListener('click', () => addDoodleDate());

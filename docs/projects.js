@@ -221,7 +221,7 @@ function renderIdeas() {
         const chips = el('span', 'idea-chips');
         chips.append(el('span', `chip chip-status chip-${idea.status.toLowerCase()}`, ideaStatusLabels[idea.status]));
         if (idea.estimated_budget !== null) chips.append(el('span', 'chip', `💰 ${formatBudget(idea.estimated_budget)}`));
-        if (idea.estimated_start_date) chips.append(el('span', 'chip', `🗓 ${idea.estimated_start_date}`));
+        if (idea.estimated_start_date) chips.append(el('span', 'chip', `🗓 ${formatDisplayDate(idea.estimated_start_date)}`));
         if (idea.time_required) chips.append(el('span', 'chip', `⏱ ${idea.time_required}`));
         const commentCount = ideaComments.filter(comment => comment.idea_id === idea.id).length;
         if (commentCount) chips.append(el('span', 'chip', `💬 ${commentCount}`));
@@ -279,7 +279,7 @@ function renderIdeaDetails() {
     for (const [label, value] of [
         ['Status', ideaStatusLabels[idea.status]],
         ['Forventet budget', idea.estimated_budget === null ? '' : formatBudget(idea.estimated_budget)],
-        ['Forventet start', idea.estimated_start_date || ''],
+        ['Forventet start', formatDisplayDate(idea.estimated_start_date)],
         ['Tidsforbrug', idea.time_required],
     ]) {
         const row = el('div', 'idea-fact');
@@ -414,7 +414,7 @@ function openIdeaForm(idea) {
     $('ideaFormName').value = idea ? idea.title : '';
     $('ideaFormComments').value = idea ? idea.comments : '';
     $('ideaFormBudget').value = idea && idea.estimated_budget !== null ? String(idea.estimated_budget) : '';
-    $('ideaFormStart').value = idea ? idea.estimated_start_date || '' : '';
+    $('ideaFormStart').value = idea ? formatDisplayDate(idea.estimated_start_date) : '';
     $('ideaFormTime').value = idea ? idea.time_required : '';
     $('ideaFormStatus').value = idea ? idea.status : 'Idea';
     $('ideaFormError').textContent = '';
