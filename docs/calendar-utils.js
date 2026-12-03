@@ -99,8 +99,16 @@ function colorForUser(userId) {
     return hash % 360;
 }
 
+// Keep in sync with public.is_admin() in db/schema.sql (the database is what actually enforces it).
+const ADMIN_EMAILS = ['anna.k.mikkelsen@gmail.com', 'carlosmiquel88@gmail.com'];
+
+function isAdminUser(user) {
+    return !!user && ADMIN_EMAILS.includes(String(user.email || '').toLowerCase());
+}
+
 if (typeof module !== 'undefined') {
     module.exports = {
+        isAdminUser,
         isValidIsoDate, formatLocalDate, orderRange, rangesOverlap,         findConflict, bookingOnDate, bookingsOnDate, canStartOn, nextDay,
         daysInRange, monthGrid, validateBookingDates, bookerNameFromUser, colorForUser,
     };

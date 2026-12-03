@@ -35,6 +35,10 @@ First feature: a **Calendar** tab for booking full days.
    supabase functions deploy send-booking-emails
    ```
 5. In GitHub: Settings → Pages → Source = GitHub Actions. Pushing to `main` deploys `docs/`.
+6. **Authentication → URL Configuration**: set **Site URL** to the deployed app (e.g. `https://<user>.github.io/MikkelsensKlan/`, not `localhost`) and add it, plus `http://localhost:5000/` for local testing, to **Redirect URLs**. Invite users through **Authentication → Users → Invite user**. The **Forgot password?** button requests a reset email, not an invitation. Check the *Invite user* and *Reset password* email templates still use `{{ .ConfirmationURL }}`.
+7. Configure [custom SMTP for Supabase Auth](https://supabase.com/docs/guides/auth/auth-smtp) to deliver invitations and password resets. The default SMTP only sends to project team addresses and is heavily rate-limited. The Resend secrets above configure booking notifications only, not Auth email. For Resend SMTP, verify a domain and configure the sender and SMTP credentials in Supabase; see [Resend's setup guide](https://resend.com/docs/send-with-supabase-smtp). Keep credentials out of the app and repository. Check spam, Auth logs, and provider logs if mail does not arrive.
+
+Run `db/schema.sql` again to create the private `idea-photos` Storage bucket and its policies. Any signed-in user can use **Attach photos** in a text comment to take a picture or choose files (JPEG, PNG, WebP or GIF, up to 10 MB each). Camera availability depends on the device and browser. Photos are visible to signed-in users in the comment history. Deleting a comment or idea in the app removes its photos first.
 
 If an email fails, the event stays in `booking_events` (see its `error` column) and is retried on the next booking change.
 

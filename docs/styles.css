@@ -71,6 +71,12 @@ body.is-authenticated .auth-gate { display: none; }
 .form-group textarea { resize: vertical; }
 .auth-card input:focus, .form-group input:focus, .form-group textarea:focus, .form-group select:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
 .auth-message { min-height: 1.2rem; color: var(--danger); font-size: 0.85rem; }
+.auth-message.ok { color: var(--secondary); }
+.auth-card[hidden] { display: none; }
+.link-btn {
+    min-height: var(--tap); background: none; border: none; cursor: pointer;
+    color: var(--primary); font: inherit; font-size: 0.9rem; text-decoration: underline;
+}
 
 /* ===== BUTTONS ===== */
 .btn-primary {
@@ -106,6 +112,7 @@ header { background: var(--darker); position: sticky; top: 0; z-index: 200; box-
 nav { grid-area: nav; display: flex; align-items: center; justify-self: start; }
 .account-controls { grid-area: account; display: flex; align-items: center; gap: 0.6rem; }
 .signed-in-email { max-width: 12rem; overflow: hidden; color: #cbd5e1; font-size: 0.8rem; text-overflow: ellipsis; white-space: nowrap; }
+.admin-badge { color: #f87171; font-size: 0.8rem; font-weight: 700; white-space: nowrap; }
 .sign-out-btn {
     display: inline-flex; align-items: center; justify-content: center;
     width: var(--tap); height: var(--tap); border-radius: var(--radius-sm); cursor: pointer;
@@ -200,9 +207,38 @@ body:not(.calendar-active) .selection-bar { display: none; }
 .comment-list { list-style: none; display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 0.75rem; }
 .comment { padding: 0.55rem 0.7rem; border-radius: var(--radius-sm); background: rgba(148,163,184,0.1); }
 .comment-head { display: flex; justify-content: space-between; gap: 0.5rem; font-size: 0.85rem; }
-.comment-time { color: var(--text-light); font-size: 0.75rem; white-space: nowrap; }
+.comment-time { color: var(--text-light); font-size: 0.75rem; white-space: nowrap; margin-left: auto; }
+.comment-remove { min-width: 32px; min-height: 32px; margin: -0.3rem -0.4rem 0 0.25rem; cursor: pointer; background: none; border: none; color: var(--danger); font-size: 0.9rem; }
 .comment-body { margin-top: 0.2rem; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.92rem; }
-.comment-form { display: flex; gap: 0.5rem; align-items: flex-end; }
+.comment-photos { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
+.comment-photos:empty { display: none; }
+.comment-photo { display: block; width: 7rem; max-width: 100%; }
+.comment-photo img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--radius-sm); }
+.comment-form { display: flex; gap: 0.5rem; align-items: center; }
+.photo-attachment { position: relative; flex: none; }
+.attach-photo-btn {
+    display: inline-flex; align-items: center; justify-content: center; width: var(--tap); height: var(--tap);
+    padding: 0; border: 1px solid var(--border); border-radius: var(--radius-sm);
+    background: var(--card-bg); color: var(--text); cursor: pointer;
+}
+.photo-count {
+    position: absolute; top: -0.3rem; right: -0.3rem; min-width: 1.15rem; padding: 0.1rem 0.25rem;
+    border-radius: 999px; background: var(--primary); color: #fff; text-align: center; font-size: 0.65rem; font-weight: 700;
+}
+.photo-count[hidden] { display: none; }
+.attach-photo-btn:hover, .photo-choice:hover { border-color: var(--primary); }
+.attach-photo-btn svg, .photo-choice svg { width: 1.2rem; height: 1.2rem; flex: none; }
+.photo-picker-hint { color: var(--text-light); font-size: 0.8rem; }
+.photo-picker-actions { display: grid; gap: 0.6rem; margin-top: 1rem; }
+.photo-choice {
+    display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 3.25rem;
+    padding: 0.7rem 0.9rem; border: 1px solid var(--border); border-radius: var(--radius-sm);
+    background: var(--input-bg); color: var(--text); text-align: left; font-weight: 600; cursor: pointer;
+}
+.photo-clear {
+    min-height: var(--tap); border: 0; background: transparent; color: var(--danger);
+    font-weight: 600; text-align: left; cursor: pointer;
+}
 .comment-form textarea {
     flex: 1; min-width: 0; padding: 0.6rem 0.8rem; border: 1px solid var(--border); border-radius: var(--radius-sm);
     background: var(--input-bg); color: var(--text); font: inherit; font-size: 1rem; resize: vertical;
@@ -352,10 +388,11 @@ div.booking-item:hover { border-color: var(--border); border-left-color: var(--b
     :root { --menu-bg: #14213d; --sidebar: 15rem; }
     body.is-authenticated #appShell {
         display: grid; grid-template-columns: var(--sidebar) minmax(0, 1fr); align-items: start;
+        width: 100%; max-width: calc(var(--sidebar) + 1100px); margin: 0 auto;
     }
     body.is-authenticated #appShell > header {
         grid-column: 1; grid-row: 1; position: sticky; top: 0; height: 100vh; height: 100dvh;
-        background: var(--menu-bg); border-right: 1px solid rgba(255,255,255,0.08); padding-top: 0;
+        background: var(--menu-bg); padding-top: 0; box-shadow: none; border-radius: 0 0 var(--radius-sm) var(--radius-sm);
     }
     body.is-authenticated #appShell > main { grid-column: 2; grid-row: 1; width: 100%; margin: 0 auto; max-width: 1100px; padding: 1.5rem 2rem 6rem; }
     .header-content {

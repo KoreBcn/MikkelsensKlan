@@ -31,7 +31,8 @@ function showToast(message, kind = 'info') {
 }
 
 const formatRange = (start, end) => (start === end ? start : `${start} → ${end}`);
-const isOwner = booking => !!currentUser && booking.user_id === currentUser.id;
+// Owners and admins may change a booking.
+const isOwner = booking => !!currentUser && (booking.user_id === currentUser.id || isAdminUser(currentUser));
 const userColor = booking => `hsl(${colorForUser(booking.user_id)} 55% 38%)`;
 
 // ===== DATA =====
@@ -345,11 +346,82 @@ function bindUi() {
 }
 
 // ===== AUTH =====
-function setAuthMessage(message) {
+function setAuthMessage(message, ok = false) {
     $('authMessage').textContent = message;
+    $('authMessage').classList.toggle('ok', ok);
+}
+
+// Invite and password-reset emails open the app with a one-time session in the URL. That session
+// must only be used to choose a password, so the app stays on the password form until it is saved.
+let passwordSetupPending = false;
+
+function readAuthLink() {
+    const params = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    return { type: params.get('type'), error: params.get('error_description') };
+}
+
+function showAuthForm(which) {
+    $('loginForm').hidden = which !== 'login';
+    $('passwordForm').hidden = which !== 'password';
+    if (which === 'password') $('newPassword').focus();
+}
+
+async function submitNewPassword(event) {
+    event.preventDefault();
+    const password = $('newPassword').value;
+    const message = text => { $('passwordMessage').textContent = text; };
+    message('');
+    if (password.length < 8) return message('Use at least 8 characters.');
+    if (password !== $('confirmPassword').value) return message('The two passwords do not match.');
+    const button = $('passwordButton');
+    button.disabled = true;
+    const { error } = await supabaseClient.auth.updateUser({ password });
+    button.disabled = false;
+    if (error) return message(error.message || 'Could not save the password.');
+    $('newPassword').value = '';
+    $('confirmPassword').value = '';
+    passwordSetupPending = false;
+    showAuthForm('login');
+    const { data } = await supabaseClient.auth.getSession();
+    await applyAuthSession(data.session);
+    showToast('Password saved. Welcome!', 'success');
+}
+
+async function cancelPasswordSetup() {
+    passwordSetupPending = false;
+    $('newPassword').value = '';
+    $('confirmPassword').value = '';
+    showAuthForm('login');
+    await supabaseClient.auth.signOut();
+}
+
+async function sendPasswordLink() {
+    const email = $('loginEmail').value.trim();
+    if (!email) return setAuthMessage('Enter your email above first.');
+    const button = $('forgotButton');
+    button.disabled = true;
+    setAuthMessage('');
+    try {
+        const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
+            redirectTo: window.location.origin + window.location.pathname,
+        });
+        if (error) {
+            if (error.status === 429) return setAuthMessage('Too many requests. Please wait before trying again.');
+            return setAuthMessage('Could not request a password-reset email. Try again or contact an administrator.');
+        }
+        setAuthMessage('If that email has an eligible account, a password-reset email may arrive shortly.', true);
+    } catch (error) {
+        setAuthMessage('Could not request a password-reset email. Check your connection and try again.');
+    } finally {
+        button.disabled = false;
+    }
 }
 
 async function applyAuthSession(session) {
+    if (session && passwordSetupPending) {
+        showAuthForm('password');
+        return;
+    }
     const user = session ? session.user : null;
     if ((user && user.id) === (currentUser && currentUser.id)) return;
     currentUser = user;
@@ -362,6 +434,7 @@ async function applyAuthSession(session) {
         return;
     }
     $('signedInName').textContent = bookerNameFromUser(user);
+    $('adminBadge').hidden = !isAdminUser(user);
     document.body.classList.add('is-authenticated');
     switchTab('calendar');
     goToToday();
@@ -378,7 +451,17 @@ async function initializeSupabaseAuth() {
         setAuthMessage('Could not load the Supabase client. Check the network and reload.');
         return;
     }
+    const link = readAuthLink();
+    passwordSetupPending = link.type === 'invite' || link.type === 'recovery';
+    if (link.error) {
+        setAuthMessage(link.error.replace(/\+/g, ' ') + ' Use "Forgot password?" to request a reset link.');
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
     supabaseClient = window.supabase.createClient(config.url.trim(), config.anonKey.trim());
+
+    $('passwordForm').addEventListener('submit', submitNewPassword);
+    $('passwordCancel').addEventListener('click', cancelPasswordSetup);
+    $('forgotButton').addEventListener('click', sendPasswordLink);
 
     $('loginForm').addEventListener('submit', async event => {
         event.preventDefault();
@@ -402,11 +485,13 @@ async function initializeSupabaseAuth() {
         if (error) showToast('Could not sign out: ' + error.message, 'error');
     });
 
-    supabaseClient.auth.onAuthStateChange((_event, session) => {
+    supabaseClient.auth.onAuthStateChange((event, session) => {
+        if (event === 'PASSWORD_RECOVERY') passwordSetupPending = true;
         // Deferred: awaiting supabase calls inside this callback can deadlock the auth client.
         setTimeout(() => applyAuthSession(session).catch(error => showToast('Authentication error: ' + error.message, 'error')), 0);
     });
     const { data } = await supabaseClient.auth.getSession();
+    if (!data.session) passwordSetupPending = false;
     await applyAuthSession(data.session);
 }
 

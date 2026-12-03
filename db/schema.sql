@@ -132,8 +132,15 @@ create trigger bookings_record_event
     after insert or update on public.bookings
     for each row execute function public.bookings_record_event();
 
--- Row level security: every signed-in user sees all bookings; only the owner changes them.
+-- Row level security: every signed-in user sees all bookings; only the owner (or an admin) changes them.
 -- Rows are never deleted: cancelling sets status = 'cancelled'.
+-- Admins are identified by their verified sign-in email. Keep this list in sync with docs/calendar-utils.js.
+create or replace function public.is_admin() returns boolean
+language sql stable as $$
+    select lower(coalesce(auth.jwt() ->> 'email', '')) in
+        ('anna.k.mikkelsen@gmail.com', 'carlosmiquel88@gmail.com')
+$$;
+
 alter table public.bookings enable row level security;
 alter table public.booking_events enable row level security;
 
@@ -154,8 +161,8 @@ create policy bookings_insert_own on public.bookings
 drop policy if exists bookings_update_own on public.bookings;
 create policy bookings_update_own on public.bookings
     for update to authenticated
-    using (user_id = auth.uid() and status = 'active')
-    with check (user_id = auth.uid());
+    using ((user_id = auth.uid() or public.is_admin()) and status = 'active')
+    with check (user_id = auth.uid() or public.is_admin());
 -- booking_events has no policies: only the service role (edge function) reads it.
 
 -- =====================================================================
@@ -240,6 +247,7 @@ grant delete on public.ideas to authenticated;
 grant insert (idea_id) on public.idea_votes to authenticated;
 grant delete on public.idea_votes to authenticated;
 grant insert (idea_id, author_name, body) on public.idea_comments to authenticated;
+grant delete on public.idea_comments to authenticated;
 
 drop policy if exists ideas_read on public.ideas;
 create policy ideas_read on public.ideas for select to authenticated using (true);
@@ -247,18 +255,55 @@ drop policy if exists ideas_insert_own on public.ideas;
 create policy ideas_insert_own on public.ideas for insert to authenticated with check (user_id = auth.uid());
 drop policy if exists ideas_update_own on public.ideas;
 create policy ideas_update_own on public.ideas for update to authenticated
-    using (user_id = auth.uid()) with check (user_id = auth.uid());
+    using (user_id = auth.uid() or public.is_admin()) with check (user_id = auth.uid() or public.is_admin());
 drop policy if exists ideas_delete_own on public.ideas;
-create policy ideas_delete_own on public.ideas for delete to authenticated using (user_id = auth.uid());
+create policy ideas_delete_own on public.ideas for delete to authenticated using (user_id = auth.uid() or public.is_admin());
 
 drop policy if exists idea_votes_read on public.idea_votes;
 create policy idea_votes_read on public.idea_votes for select to authenticated using (true);
 drop policy if exists idea_votes_insert_own on public.idea_votes;
 create policy idea_votes_insert_own on public.idea_votes for insert to authenticated with check (user_id = auth.uid());
 drop policy if exists idea_votes_delete_own on public.idea_votes;
-create policy idea_votes_delete_own on public.idea_votes for delete to authenticated using (user_id = auth.uid());
+create policy idea_votes_delete_own on public.idea_votes for delete to authenticated using (user_id = auth.uid() or public.is_admin());
 
 drop policy if exists idea_comments_read on public.idea_comments;
 create policy idea_comments_read on public.idea_comments for select to authenticated using (true);
 drop policy if exists idea_comments_insert_own on public.idea_comments;
 create policy idea_comments_insert_own on public.idea_comments for insert to authenticated with check (user_id = auth.uid());
+-- Only admins may remove a comment.
+drop policy if exists idea_comments_delete_admin on public.idea_comments;
+create policy idea_comments_delete_admin on public.idea_comments for delete to authenticated using (public.is_admin());
+
+-- Comment photos are private. Their paths are <idea id>/<comment id>/<random file name>.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('idea-photos', 'idea-photos', false, 10485760,
+        array['image/jpeg', 'image/png', 'image/webp', 'image/gif'])
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit,
+    allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists idea_photos_read on storage.objects;
+create policy idea_photos_read on storage.objects for select to authenticated
+    using (bucket_id = 'idea-photos' and array_length(storage.foldername(name), 1) = 2 and exists (
+        select 1 from public.idea_comments c
+        where c.idea_id::text = (storage.foldername(name))[1]
+          and c.id::text = (storage.foldername(name))[2]
+    ));
+
+drop policy if exists idea_photos_insert on storage.objects;
+create policy idea_photos_insert on storage.objects for insert to authenticated
+    with check (bucket_id = 'idea-photos' and array_length(storage.foldername(name), 1) = 2 and exists (
+        select 1 from public.idea_comments c
+        where c.idea_id::text = (storage.foldername(name))[1]
+          and c.id::text = (storage.foldername(name))[2]
+          and c.user_id = auth.uid()
+    ));
+
+drop policy if exists idea_photos_delete on storage.objects;
+create policy idea_photos_delete on storage.objects for delete to authenticated
+    using (bucket_id = 'idea-photos' and array_length(storage.foldername(name), 1) = 2 and exists (
+        select 1 from public.idea_comments c
+        join public.ideas i on i.id = c.idea_id
+        where c.idea_id::text = (storage.foldername(name))[1]
+          and c.id::text = (storage.foldername(name))[2]
+          and (c.user_id = auth.uid() or i.user_id = auth.uid() or public.is_admin())
+    ));
