@@ -1,6 +1,6 @@
-const CACHE = 'mikkelsensklan-shell-v12';
+const CACHE = 'mikkelsensklan-shell-v16';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'calendar-utils.js', 'projects.js', 'projects-utils.js', 'supabase-config.js',
-    'manifest.webmanifest', 'icons/logo.svg'];
+    'community.js', 'community-utils.js', 'doodles-events.js', 'manifest.webmanifest', 'icons/logo.svg'];
 
 self.addEventListener('install', event => {
     event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));

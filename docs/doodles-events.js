@@ -1,0 +1,297 @@
+'use strict';
+
+let doodles = [];
+let doodleDates = [];
+let doodleVotes = [];
+let doodleView = 'voting';
+let doodleTimer = null;
+let doodleBusy = false;
+let specialEvents = [];
+let editingEventId = null;
+let eventBusy = false;
+
+function resetDoodlesEvents() {
+    clearTimeout(doodleTimer);
+    doodles = [];
+    doodleDates = [];
+    doodleVotes = [];
+    specialEvents = [];
+    doodleView = 'voting';
+    editingEventId = null;
+    $('doodleVotingTab').classList.add('active');
+    $('doodleCompletedTab').classList.remove('active');
+    $('doodleStatus').textContent = '';
+    $('doodleFormModal').classList.remove('open');
+    $('eventModal').classList.remove('open');
+    syncModalLock();
+}
+
+async function loadDoodles() {
+    const userId = currentUser && currentUser.id;
+    const [polls, dates, votes] = await Promise.all([
+        supabaseClient.from('doodle_results').select('*').order('insert_time', { ascending: false }),
+        supabaseClient.from('doodle_dates').select('doodle_id, date').order('date', { ascending: true }),
+        supabaseClient.rpc('doodle_voters'),
+    ]);
+    const error = polls.error || dates.error || votes.error;
+    if (!currentUser || currentUser.id !== userId) return;
+    if (error) return showToast(`Afstemninger kunne ikke hentes: ${error.message}`, 'error');
+    doodles = polls.data;
+    doodleDates = dates.data;
+    doodleVotes = votes.data;
+    renderDoodles();
+    clearTimeout(doodleTimer);
+    const waits = doodles.filter(poll => poll.result === 'voting')
+        .map(poll => Date.parse(poll.deadline) - Date.parse(poll.server_time) + 1000);
+    if (waits.length) doodleTimer = setTimeout(() => {
+        if (currentUser) loadDoodles();
+    }, Math.min(Math.max(1000, Math.min(...waits)), 2147483647));
+}
+
+function setDoodleView(view) {
+    doodleView = view;
+    $('doodleVotingTab').classList.toggle('active', view === 'voting');
+    $('doodleCompletedTab').classList.toggle('active', view === 'completed');
+    renderDoodles();
+}
+
+function renderDoodles() {
+    const list = $('doodleList');
+    list.replaceChildren();
+    const visible = doodles.filter(poll => poll.result === doodleView);
+    $('doodleEmpty').hidden = visible.length > 0;
+    for (const poll of visible) {
+        const item = el('li', 'doodle-card');
+        item.append(el('h3', '', poll.title));
+        if (poll.description) item.append(el('p', '', poll.description));
+        item.append(el('p', 'idea-author', `Frist: ${danishDateTime(poll.deadline)} · ${poll.result === 'voting' ? 'Afstemning' : 'Afsluttet'}`));
+        const options = el('div', 'doodle-options');
+        for (const option of doodleDates.filter(date => date.doodle_id === poll.id)) {
+            const votes = doodleVotes.filter(vote => vote.doodle_id === poll.id && vote.date === option.date);
+            const optionCard = el('div', 'doodle-option');
+            const row = el('div', 'doodle-option-row');
+            row.append(el('strong', 'doodle-date', option.date));
+            for (const [choice, label, arrow, color] of [
+                [1, 'Kan', '▲', 'initiative-positive'], [-1, 'Kan ikke', '▼', 'initiative-negative'],
+            ]) {
+                const matching = votes.filter(vote => vote.choice === choice);
+                const selected = matching.some(vote => vote.user_id === currentUser.id);
+                const button = el('button', `vote-btn initiative-vote-btn ${color}`);
+                button.type = 'button';
+                button.disabled = poll.result !== 'voting' || doodleBusy;
+                button.classList.toggle('voted', selected);
+                button.setAttribute('aria-pressed', String(selected));
+                button.setAttribute('aria-label', `${label}: ${option.date}, ${poll.title}, ${matching.length} stemmer`);
+                button.title = `${label} (${matching.length})`;
+                button.append(el('span', 'vote-arrow', arrow), el('span', 'vote-count', String(matching.length)));
+                button.addEventListener('click', () => setDoodleVote(poll.id, option.date, selected ? null : choice));
+                row.append(button);
+            }
+            optionCard.append(row);
+            for (const [choice, label] of [[1, 'Kan'], [-1, 'Kan ikke']]) {
+                const names = votes.filter(vote => vote.choice === choice).map(vote => vote.voter_name);
+                optionCard.append(el('p', 'doodle-voters', `${label}: ${names.length ? names.join(', ') : '—'}`));
+            }
+            options.append(optionCard);
+        }
+        item.append(options);
+        if (isAdminUser(currentUser)) {
+            const remove = el('button', 'today-btn doodle-delete', 'Slet afstemning');
+            remove.type = 'button';
+            remove.addEventListener('click', () => deleteDoodle(poll));
+            item.append(remove);
+        }
+        list.append(item);
+    }
+}
+
+async function setDoodleVote(id, date, choice) {
+    const poll = doodles.find(item => item.id === id);
+    if (!poll || poll.result !== 'voting' || doodleBusy) return;
+    doodleBusy = true;
+    $('doodleStatus').textContent = 'Gemmer dit valg …';
+    renderDoodles();
+    try {
+        const { error } = await supabaseClient.rpc('set_doodle_vote', { p_doodle_id: id, p_date: date, p_choice: choice });
+        if (error) showToast(`Dit valg kunne ikke gemmes: ${error.message}`, 'error');
+        await loadDoodles();
+    } finally {
+        doodleBusy = false;
+        $('doodleStatus').textContent = '';
+        if (currentUser) renderDoodles();
+    }
+}
+
+function addDoodleDate(value = '') {
+    const row = el('div', 'doodle-date-row');
+    const input = el('input');
+    input.type = 'date';
+    input.required = true;
+    input.value = value;
+    input.setAttribute('aria-label', 'Foreslået dato');
+    const remove = el('button', 'icon-btn', '✕');
+    remove.type = 'button';
+    remove.setAttribute('aria-label', 'Fjern dato');
+    remove.addEventListener('click', () => row.remove());
+    row.append(input, remove);
+    $('doodleDateInputs').append(row);
+}
+
+function openDoodleForm() {
+    if (!isAdminUser(currentUser)) return;
+    $('doodleForm').reset();
+    $('doodleDateInputs').replaceChildren();
+    addDoodleDate();
+    $('doodleFormError').textContent = '';
+    openCommunityModal('doodleFormModal');
+    $('doodleTitle').focus();
+}
+
+async function submitDoodle(event) {
+    event.preventDefault();
+    if (!isAdminUser(currentUser) || doodleBusy) return;
+    const title = $('doodleTitle').value.trim();
+    const description = $('doodleDescription').value.trim();
+    const deadline = copenhagenInstant($('doodleDeadline').value);
+    const dates = [...$('doodleDateInputs').querySelectorAll('input')].map(input => input.value);
+    if (!title) return $('doodleFormError').textContent = 'Skriv en titel.';
+    if (!deadline) return $('doodleFormError').textContent = 'Vælg en gyldig frist i dansk tid.';
+    if (!dates.length || dates.some(date => !isValidIsoDate(date)) || new Set(dates).size !== dates.length) {
+        return $('doodleFormError').textContent = 'Vælg mindst én gyldig dato uden gentagelser.';
+    }
+    doodleBusy = true;
+    const button = event.currentTarget.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+        const { error } = await supabaseClient.rpc('create_doodle', {
+            p_title: title, p_description: description, p_deadline: deadline, p_dates: dates,
+        });
+        if (error) {
+            $('doodleFormError').textContent = `Afstemningen kunne ikke oprettes: ${error.message}`;
+            return;
+        }
+        closeCommunityModal('doodleFormModal');
+        setDoodleView('voting');
+        await loadDoodles();
+    } finally {
+        button.disabled = false;
+        doodleBusy = false;
+    }
+}
+
+async function deleteDoodle(poll) {
+    if (!isAdminUser(currentUser) || doodleBusy || !window.confirm(`Slet afstemningen "${poll.title}" og dens stemmer?`)) return;
+    doodleBusy = true;
+    try {
+        const { error } = await supabaseClient.from('doodles').delete().eq('id', poll.id).select('id').single();
+        if (error) return showToast(`Afstemningen kunne ikke slettes: ${error.message}`, 'error');
+        await loadDoodles();
+    } finally {
+        doodleBusy = false;
+    }
+}
+
+async function loadSpecialEvents() {
+    const userId = currentUser && currentUser.id;
+    const { data, error } = await supabaseClient.from('special_events').select('*').order('start_date', { ascending: true });
+    if (!currentUser || currentUser.id !== userId) return;
+    if (error) return showToast(`Begivenheder kunne ikke hentes: ${error.message}`, 'error');
+    specialEvents = data;
+    renderCalendar();
+}
+
+function renderSpecialEvents() {
+    const list = $('eventList');
+    list.replaceChildren();
+    const start = formatLocalDate(new Date(viewYear, viewMonth, 1));
+    const end = formatLocalDate(new Date(viewYear, viewMonth + 1, 0));
+    const visible = specialEvents.filter(event => event.start_date <= end && event.end_date >= start);
+    $('eventEmpty').hidden = visible.length > 0;
+    for (const event of visible) {
+        const item = el('li');
+        const button = el('button', 'booking-item event-item');
+        button.type = 'button';
+        const text = el('span', 'booking-text');
+        text.append(el('strong', '', event.title), el('span', 'booking-range', formatRange(event.start_date, event.end_date)));
+        if (event.description) text.append(el('span', 'booking-comment', event.description));
+        button.append(text);
+        button.addEventListener('click', () => openEventForm(event));
+        item.append(button);
+        list.append(item);
+    }
+}
+
+function openEventForm(event) {
+    if (!event && !isAdminUser(currentUser)) return;
+    const admin = isAdminUser(currentUser);
+    editingEventId = event ? event.id : null;
+    $('eventFormTitle').textContent = event ? (admin ? 'Rediger begivenhed' : 'Begivenhed') : 'Ny begivenhed';
+    $('eventTitle').value = event ? event.title : '';
+    $('eventDescription').value = event ? event.description : '';
+    $('eventStart').value = event ? event.start_date : '';
+    $('eventEnd').value = event ? event.end_date : '';
+    for (const id of ['eventTitle', 'eventDescription', 'eventStart', 'eventEnd']) $(id).disabled = !admin;
+    $('eventDelete').hidden = !admin || !event;
+    $('eventSave').hidden = !admin;
+    $('eventError').textContent = '';
+    openCommunityModal('eventModal');
+    if (admin) $('eventTitle').focus();
+}
+
+async function submitEvent(event) {
+    event.preventDefault();
+    if (!isAdminUser(currentUser) || eventBusy) return;
+    const title = $('eventTitle').value.trim();
+    const description = $('eventDescription').value.trim();
+    const start_date = $('eventStart').value;
+    const end_date = $('eventEnd').value;
+    if (!title) return $('eventError').textContent = 'Skriv en titel.';
+    const invalid = validateBookingDates(start_date, end_date, { today: todayIso(), requireFuture: false });
+    if (invalid) return $('eventError').textContent = invalid;
+    eventBusy = true;
+    $('eventSave').disabled = true;
+    try {
+        const values = { title, description, start_date, end_date };
+        const result = editingEventId
+            ? await supabaseClient.from('special_events').update(values).eq('id', editingEventId).select('id').single()
+            : await supabaseClient.from('special_events').insert(values).select('id').single();
+        if (result.error) {
+            $('eventError').textContent = `Begivenheden kunne ikke gemmes: ${result.error.message}`;
+            return;
+        }
+        closeCommunityModal('eventModal');
+        await loadSpecialEvents();
+    } finally {
+        $('eventSave').disabled = false;
+        eventBusy = false;
+    }
+}
+
+async function deleteEvent() {
+    if (!editingEventId || !isAdminUser(currentUser) || eventBusy || !window.confirm('Slet begivenheden?')) return;
+    eventBusy = true;
+    try {
+        const { error } = await supabaseClient.from('special_events').delete().eq('id', editingEventId).select('id').single();
+        if (error) return showToast(`Begivenheden kunne ikke slettes: ${error.message}`, 'error');
+        closeCommunityModal('eventModal');
+        await loadSpecialEvents();
+    } finally {
+        eventBusy = false;
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    $('newDoodleBtn').addEventListener('click', openDoodleForm);
+    $('doodleVotingTab').addEventListener('click', () => setDoodleView('voting'));
+    $('doodleCompletedTab').addEventListener('click', () => setDoodleView('completed'));
+    $('addDoodleDate').addEventListener('click', () => addDoodleDate());
+    $('doodleForm').addEventListener('submit', submitDoodle);
+    $('doodleFormClose').addEventListener('click', () => closeCommunityModal('doodleFormModal'));
+    $('newEventBtn').addEventListener('click', () => openEventForm(null));
+    $('eventClose').addEventListener('click', () => closeCommunityModal('eventModal'));
+    $('eventForm').addEventListener('submit', submitEvent);
+    $('eventDelete').addEventListener('click', deleteEvent);
+    for (const id of ['doodleFormModal', 'eventModal']) {
+        $(id).addEventListener('click', event => { if (event.target === $(id)) closeCommunityModal(id); });
+    }
+});

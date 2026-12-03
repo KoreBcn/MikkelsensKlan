@@ -25,6 +25,7 @@ function setup({ files = [], cameraFiles = [], upload = async () => ({ error: nu
         photoPickerModal: { classList: { add() {}, remove() {} } },
         takePhotoBtn: { focus() {} },
         attachPhotoBtn: { focus() {} },
+        appShell: { append() {} },
     };
     const storage = {
         upload: async (...args) => { calls.uploads.push(args); return upload(...args); },
@@ -87,7 +88,7 @@ test('the picker shows the number selected and can clear both sources', () => {
         cameraFiles: [{ type: 'image/jpeg', size: 2048 }],
     });
     vm.runInContext('openPhotoPicker()', context);
-    assert.equal(elements.photoSelection.textContent, '2 photos selected');
+    assert.equal(elements.photoSelection.textContent, '2 billeder valgt');
     assert.equal(elements.photoCount.textContent, '2');
     assert.equal(elements.photoCount.hidden, false);
     assert.equal(elements.clearPhotosBtn.hidden, false);
@@ -120,7 +121,7 @@ test('a failed photo upload does not hide the saved comment', async () => {
     });
     await submit();
     assert.equal(calls.inserts.length, 1);
-    assert.match(calls.messages[0][0], /Comment posted.*could not be uploaded/);
+    assert.match(calls.messages[0][0], /Kommentaren er gemt.*kunne ikke uploades/);
     assert.equal(elements.commentSubmit.disabled, false);
 });
 
@@ -145,6 +146,6 @@ test('cleanup fails if storage does not delete every requested photo', async () 
     });
     await assert.rejects(
         vm.runInContext("removeCommentPhotos([{ idea_id: 'idea', id: 'comment' }])", context),
-        /Some photos could not be removed/,
+        /Ikke alle billeder kunne slettes/,
     );
 });

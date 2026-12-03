@@ -20,17 +20,17 @@ export function buildEmail(event: BookingEvent): { subject: string; text: string
     let subject: string;
 
     if (event.event_type === 'created') {
-        subject = `New booking: ${event.booker_name}, ${range}`;
-        lines.push(`${event.booker_name} booked ${range}.`);
+        subject = `Ny booking: ${event.booker_name}, ${range}`;
+        lines.push(`${event.booker_name} har booket ${range}.`);
     } else if (event.event_type === 'cancelled') {
-        subject = `Booking cancelled: ${event.booker_name}, ${range}`;
-        lines.push(`${event.booker_name} cancelled the booking ${range}. These days are free again.`);
+        subject = `Booking annulleret: ${event.booker_name}, ${range}`;
+        lines.push(`${event.booker_name} har annulleret bookingen ${range}. Datoerne er ledige igen.`);
     } else {
         const previous = formatRange(event.old_start_date ?? event.start_date, event.old_end_date ?? event.end_date);
-        subject = `Booking moved: ${event.booker_name}, ${range}`;
-        lines.push(`${event.booker_name} changed the booking from ${previous} to ${range}.`);
+        subject = `Booking ændret: ${event.booker_name}, ${range}`;
+        lines.push(`${event.booker_name} har ændret bookingen fra ${previous} til ${range}.`);
     }
-    if (event.comment.trim() && event.event_type !== 'cancelled') lines.push(`Comment: ${event.comment.trim()}`);
+    if (event.comment.trim() && event.event_type !== 'cancelled') lines.push(`Kommentar: ${event.comment.trim()}`);
 
     return {
         subject,

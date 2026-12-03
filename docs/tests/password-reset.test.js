@@ -30,7 +30,7 @@ test('reset requests use the app redirect and do not promise delivery', async ()
     });
     await send();
     assert.deepEqual(request, { email: 'person@example.com', redirectTo: 'https://example.com/app/' });
-    assert.match(elements.authMessage.textContent, /may arrive/);
+    assert.match(elements.authMessage.textContent, /Hvis.*kan du snart modtage/);
     assert.equal(elements.forgotButton.disabled, false);
 });
 
@@ -41,11 +41,11 @@ test('reset request errors and network failures are not reported as success', as
     ]) {
         const { elements, send } = setup(reset);
         await send();
-        assert.match(elements.authMessage.textContent, /Could not request/);
+        assert.match(elements.authMessage.textContent, /kunne ikke bestilles/);
         assert.equal(elements.forgotButton.disabled, false);
     }
     const limited = setup(async () => ({ error: { status: 429 } }));
     await limited.send();
-    assert.match(limited.elements.authMessage.textContent, /Too many requests/);
+    assert.match(limited.elements.authMessage.textContent, /For mange anmodninger/);
     assert.equal(limited.elements.forgotButton.disabled, false);
 });

@@ -20,7 +20,7 @@ function voterNames(votes, ideaId) {
 
 function formatVoters(votes, ideaId) {
     const names = voterNames(votes, ideaId);
-    return names.length ? `Voted by: ${names.join(', ')}` : 'No votes yet';
+    return names.length ? `Stemmer fra: ${names.join(', ')}` : 'Ingen stemmer endnu';
 }
 
 // Local "YYYY-MM-DD HH:mm" for a timestamp from the database.
@@ -33,7 +33,7 @@ function formatDateTime(value) {
 
 function formatBudget(value) {
     if (value === null || value === undefined || value === '') return '';
-    return Number(value).toLocaleString('en-US', { maximumFractionDigits: 2 });
+    return Number(value).toLocaleString('da-DK', { maximumFractionDigits: 2 });
 }
 
 const IDEA_STATUSES = ['Idea', 'Planning', 'Approved', 'Implementing', 'Done'];
@@ -41,20 +41,20 @@ const IDEA_STATUSES = ['Idea', 'Planning', 'Approved', 'Implementing', 'Done'];
 // Turns raw form text into database values, or returns { error }.
 function parseIdeaForm({ title, comments, budget, startDate, timeRequired, status }) {
     const cleanStatus = String(status || 'Idea');
-    if (!IDEA_STATUSES.includes(cleanStatus)) return { error: 'Choose a valid status.' };
+    if (!IDEA_STATUSES.includes(cleanStatus)) return { error: 'Vælg en gyldig status.' };
     const cleanTitle = String(title || '').trim();
-    if (!cleanTitle) return { error: 'A title is required.' };
-    if (cleanTitle.length > 120) return { error: 'The title can have at most 120 characters.' };
+    if (!cleanTitle) return { error: 'En titel er påkrævet.' };
+    if (cleanTitle.length > 120) return { error: 'Titlen må højst have 120 tegn.' };
 
     const budgetText = String(budget || '').trim().replace(',', '.');
     let estimatedBudget = null;
     if (budgetText) {
         estimatedBudget = Number(budgetText);
-        if (!Number.isFinite(estimatedBudget) || estimatedBudget < 0) return { error: 'The budget must be a positive number.' };
+        if (!Number.isFinite(estimatedBudget) || estimatedBudget < 0) return { error: 'Budgettet skal være et positivt tal.' };
     }
 
     const start = String(startDate || '').trim();
-    if (start && !isValidIsoDate(start)) return { error: 'Use the start date in YYYY-MM-DD format.' };
+    if (start && !isValidIsoDate(start)) return { error: 'Brug startdatoformatet ÅÅÅÅ-MM-DD.' };
 
     return {
         value: {

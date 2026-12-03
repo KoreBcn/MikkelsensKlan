@@ -56,10 +56,10 @@ test('monthGrid starts on Monday and pads full weeks', () => {
 
 test('validateBookingDates enforces format, order and the future-only rule when requested', () => {
     const opts = { today: '2026-12-03', requireFuture: true };
-    assert.match(validateBookingDates('12/10/2026', '2026-12-11', opts), /YYYY-MM-DD/);
-    assert.match(validateBookingDates('2026-02-30', '2026-03-01', opts), /YYYY-MM-DD/);
-    assert.match(validateBookingDates('2026-12-11', '2026-12-10', opts), /before/);
-    assert.match(validateBookingDates('2026-12-02', '2026-12-04', opts), /past/);
+    assert.match(validateBookingDates('12/10/2026', '2026-12-11', opts), /ÅÅÅÅ-MM-DD/);
+    assert.match(validateBookingDates('2026-02-30', '2026-03-01', opts), /ÅÅÅÅ-MM-DD/);
+    assert.match(validateBookingDates('2026-12-11', '2026-12-10', opts), /før/);
+    assert.match(validateBookingDates('2026-12-02', '2026-12-04', opts), /fortiden/);
     assert.equal(validateBookingDates('2026-12-02', '2026-12-04', { ...opts, requireFuture: false }), '');
     assert.equal(validateBookingDates('2026-12-03', '2026-12-03', opts), '');
 });

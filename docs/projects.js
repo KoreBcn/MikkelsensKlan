@@ -10,10 +10,17 @@ let projectView = 'ideas';
 
 const findIdea = id => ideas.find(idea => idea.id === id) || null;
 const hasVoted = ideaId => ideaVotes.some(vote => vote.idea_id === ideaId && vote.user_id === currentUser.id);
-const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+const ideaStatusLabels = { Idea: 'Idé', Planning: 'Planlægning', Approved: 'Godkendt', Implementing: 'I gang', Done: 'Afsluttet' };
 const canManageIdea = idea => idea.user_id === currentUser.id || isAdminUser(currentUser);
 const photoTypes = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
 const photoLimit = 10 * 1024 * 1024;
+let photoPickerPrefix = 'comment';
+
+function photoGroup(prefix = 'comment') {
+    return prefix === 'comment'
+        ? { photos: 'commentPhotos', camera: 'commentCamera', count: 'photoCount', selection: 'photoSelection', button: 'attachPhotoBtn' }
+        : { photos: `${prefix}Photos`, camera: `${prefix}Camera`, count: `${prefix}Count`, selection: `${prefix}Selection`, button: `${prefix}Attach` };
+}
 
 async function commentPhotoPaths(comment) {
     const folder = `${comment.idea_id}/${comment.id}`;
@@ -36,7 +43,7 @@ async function renderCommentPhotos(comment, container) {
         if (!container.isConnected) return;
         for (const photo of data) {
             if (photo.error || !photo.signedUrl) {
-                container.append(el('span', 'form-error', 'Could not load a photo.'));
+                container.append(el('span', 'form-error', 'Billedet kunne ikke hentes.'));
                 continue;
             }
             const link = el('a', 'comment-photo');
@@ -45,17 +52,17 @@ async function renderCommentPhotos(comment, container) {
             link.rel = 'noopener noreferrer';
             const image = el('img');
             image.src = photo.signedUrl;
-            image.alt = `Photo attached by ${comment.author_name}`;
+            image.alt = `Billede vedhæftet af ${comment.author_name}`;
             image.loading = 'lazy';
             image.referrerPolicy = 'no-referrer';
             image.addEventListener('error', () => {
-                link.replaceWith(el('span', 'form-error', 'Could not load a photo. Reopen this idea to retry.'));
+                link.replaceWith(el('span', 'form-error', 'Billedet kunne ikke hentes. Åbn idéen igen for at prøve igen.'));
             });
             link.append(image);
             container.append(link);
         }
     } catch (error) {
-        if (container.isConnected) container.append(el('span', 'form-error', `Could not load photos: ${error.message}`));
+        if (container.isConnected) container.append(el('span', 'form-error', `Billeder kunne ikke hentes: ${error.message}`));
     }
 }
 
@@ -65,7 +72,7 @@ async function removeCommentPhotos(comments) {
         const batch = paths.slice(i, i + 100);
         const { data, error } = await supabaseClient.storage.from('idea-photos').remove(batch);
         if (error) throw new Error(error.message);
-        if (!data || data.length !== batch.length) throw new Error('Some photos could not be removed.');
+        if (!data || data.length !== batch.length) throw new Error('Ikke alle billeder kunne slettes.');
     }
 }
 
@@ -81,22 +88,26 @@ function resetProjects() {
     syncModalLock();
 }
 
-function updatePhotoSelection() {
-    const count = $('commentPhotos').files.length + $('commentCamera').files.length;
-    $('photoSelection').textContent = count ? `${plural(count, 'photo')} selected` : '';
-    $('photoCount').textContent = String(count);
-    $('photoCount').hidden = !count;
-    $('clearPhotosBtn').hidden = !count;
+function updatePhotoSelection(prefix = 'comment') {
+    const group = photoGroup(prefix);
+    const count = $(group.photos).files.length + $(group.camera).files.length;
+    $(group.selection).textContent = count ? `${count} ${count === 1 ? 'billede valgt' : 'billeder valgt'}` : '';
+    $(group.count).textContent = String(count);
+    $(group.count).hidden = !count;
+    if (prefix === photoPickerPrefix) $('clearPhotosBtn').hidden = !count;
 }
 
-function clearPhotoSelection() {
-    $('commentPhotos').value = '';
-    $('commentCamera').value = '';
-    updatePhotoSelection();
+function clearPhotoSelection(prefix = 'comment') {
+    const group = photoGroup(prefix);
+    $(group.photos).value = '';
+    $(group.camera).value = '';
+    updatePhotoSelection(prefix);
 }
 
-function openPhotoPicker() {
-    updatePhotoSelection();
+function openPhotoPicker(prefix = 'comment') {
+    photoPickerPrefix = prefix;
+    updatePhotoSelection(prefix);
+    document.getElementById('appShell').append($('photoPickerModal'));
     $('photoPickerModal').classList.add('open');
     syncModalLock();
     $('takePhotoBtn').focus();
@@ -105,7 +116,7 @@ function openPhotoPicker() {
 function closePhotoPicker() {
     $('photoPickerModal').classList.remove('open');
     syncModalLock();
-    $('attachPhotoBtn').focus();
+    $(photoGroup(photoPickerPrefix).button).focus();
 }
 
 // ===== DATA =====
@@ -117,7 +128,7 @@ async function loadIdeas() {
     ]);
     const error = ideaResult.error || voteResult.error || commentResult.error;
     if (error) {
-        showToast('Failed to load projects: ' + error.message, 'error');
+        showToast('Projekter kunne ikke hentes: ' + error.message, 'error');
         return;
     }
     ideaVotes = voteResult.data;
@@ -146,7 +157,7 @@ async function toggleVote(ideaId) {
             : await query.insert({ idea_id: ideaId });
         // 23505: already voted from another device; reloading shows the real state.
         if (error && error.code !== '23505') {
-            showToast('Could not save your vote: ' + error.message, 'error');
+            showToast('Stemmen kunne ikke gemmes: ' + error.message, 'error');
             return;
         }
         await loadIdeas();
@@ -163,11 +174,11 @@ function voteButton(idea, className) {
     button.classList.toggle('voted', voted);
     button.setAttribute('aria-pressed', String(voted));
     const voters = formatVoters(ideaVotes, idea.id);
-    button.setAttribute('aria-label', `${voted ? 'Remove your vote from' : 'Vote for'} ${idea.title}, ${plural(idea.voteCount, 'vote')}. ${voters}`);
-    button.title = voted ? 'Remove your vote' : 'Vote';
+    button.setAttribute('aria-label', `${voted ? 'Fjern din stemme fra' : 'Stem på'} ${idea.title}, ${idea.voteCount} stemmer. ${voters}`);
+    button.title = voted ? 'Fjern din stemme' : 'Stem';
     if (idea.status === 'Done') {
         button.disabled = true;
-        button.title = 'Completed ideas are closed for voting';
+        button.title = 'Afsluttede idéer er lukket for afstemning';
     }
     button.title += `\n${voters}`;
     button.append(el('span', 'vote-arrow', '▲'), el('span', 'vote-count', String(idea.voteCount)));
@@ -181,7 +192,7 @@ function voteButton(idea, className) {
 function setProjectView(view) {
     projectView = view;
     const completed = view === 'completed';
-    for (const button of document.querySelectorAll('.subtab-btn')) {
+    for (const button of document.querySelectorAll('#projectsTab .subtab-btn')) {
         const active = button.dataset.view === view;
         button.classList.toggle('active', active);
         button.setAttribute('aria-selected', String(active));
@@ -201,14 +212,14 @@ function renderIdeas() {
         const card = el('button', 'idea-card');
         card.type = 'button';
         card.classList.toggle('ongoing', idea.status === 'Implementing');
-        card.setAttribute('aria-label', `Open ${idea.title}, ${idea.status}`);
+        card.setAttribute('aria-label', `Åbn ${idea.title}, ${ideaStatusLabels[idea.status]}`);
         card.title = formatVoters(ideaVotes, idea.id);
         card.addEventListener('click', () => openIdeaDetails(idea.id));
 
         const text = el('span', 'idea-text');
-        text.append(el('strong', 'idea-name', idea.title), el('span', 'idea-author', `by ${idea.author_name}`));
+        text.append(el('strong', 'idea-name', idea.title), el('span', 'idea-author', `af ${idea.author_name}`));
         const chips = el('span', 'idea-chips');
-        chips.append(el('span', `chip chip-status chip-${idea.status.toLowerCase()}`, idea.status));
+        chips.append(el('span', `chip chip-status chip-${idea.status.toLowerCase()}`, ideaStatusLabels[idea.status]));
         if (idea.estimated_budget !== null) chips.append(el('span', 'chip', `💰 ${formatBudget(idea.estimated_budget)}`));
         if (idea.estimated_start_date) chips.append(el('span', 'chip', `🗓 ${idea.estimated_start_date}`));
         if (idea.time_required) chips.append(el('span', 'chip', `⏱ ${idea.time_required}`));
@@ -248,28 +259,28 @@ function renderIdeaDetails() {
     if (!idea) return;
     const owner = canManageIdea(idea);
     $('ideaTitle').textContent = idea.title;
-    $('ideaMeta').textContent = `${idea.rank ? `Rank #${idea.rank}` : 'Completed'} · by ${idea.author_name} · added ${formatDateTime(idea.insert_time)}`
-        + (idea.update_time && formatDateTime(idea.update_time) !== formatDateTime(idea.insert_time) ? ` · edited ${formatDateTime(idea.update_time)}` : '');
+    $('ideaMeta').textContent = `${idea.rank ? `Nr. ${idea.rank}` : 'Afsluttet'} · af ${idea.author_name} · oprettet ${formatDateTime(idea.insert_time)}`
+        + (idea.update_time && formatDateTime(idea.update_time) !== formatDateTime(idea.insert_time) ? ` · redigeret ${formatDateTime(idea.update_time)}` : '');
     $('ideaEdit').hidden = !owner;
     $('ideaDelete').hidden = !owner;
     const names = voterNames(ideaVotes, idea.id);
-    $('ideaVoters').textContent = names.length ? names.join(', ') : 'No votes yet';
+    $('ideaVoters').textContent = names.length ? names.join(', ') : 'Ingen stemmer endnu';
     $('ideaVoters').title = formatVoters(ideaVotes, idea.id);
     $('ideaVoters').setAttribute('aria-label', $('ideaVoters').title);
 
     const oldVote = $('ideaVote');
     const newVote = voteButton(idea, 'vote-btn-wide');
     newVote.id = 'ideaVote';
-    newVote.append(el('span', 'vote-label', hasVoted(idea.id) ? 'Voted' : 'Vote'));
+    newVote.append(el('span', 'vote-label', hasVoted(idea.id) ? 'Stemmet' : 'Stem'));
     oldVote.replaceWith(newVote);
 
     const facts = $('ideaFacts');
     facts.replaceChildren();
     for (const [label, value] of [
-        ['Status', idea.status],
-        ['Estimated budget', idea.estimated_budget === null ? '' : formatBudget(idea.estimated_budget)],
-        ['Estimated start', idea.estimated_start_date || ''],
-        ['Time required', idea.time_required],
+        ['Status', ideaStatusLabels[idea.status]],
+        ['Forventet budget', idea.estimated_budget === null ? '' : formatBudget(idea.estimated_budget)],
+        ['Forventet start', idea.estimated_start_date || ''],
+        ['Tidsforbrug', idea.time_required],
     ]) {
         const row = el('div', 'idea-fact');
         row.append(el('dt', '', label), el('dd', '', value || '—'));
@@ -282,7 +293,7 @@ function renderIdeaDetails() {
     $('ideaCommentCount').textContent = `(${comments.length})`;
     const list = $('commentList');
     list.replaceChildren();
-    if (!comments.length) list.append(el('li', 'empty-note', 'No comments yet.'));
+    if (!comments.length) list.append(el('li', 'empty-note', 'Ingen kommentarer endnu.'));
     for (const comment of comments) {
         const item = el('li', 'comment');
         const head = el('div', 'comment-head');
@@ -290,8 +301,8 @@ function renderIdeaDetails() {
         if (isAdminUser(currentUser)) {
             const remove = el('button', 'comment-remove', '✕');
             remove.type = 'button';
-            remove.setAttribute('aria-label', 'Delete comment');
-            remove.title = 'Delete comment (admin)';
+            remove.setAttribute('aria-label', 'Slet kommentar');
+            remove.title = 'Slet kommentar (admin)';
             remove.addEventListener('click', () => deleteComment(comment.id));
             head.append(remove);
         }
@@ -306,10 +317,10 @@ async function submitComment(event) {
     event.preventDefault();
     const body = $('commentBody').value.trim();
     if (!openIdeaId || ideaBusy) return;
-    if (!body) return showToast('Add a comment before posting photos.', 'error');
+    if (!body) return showToast('Skriv en kommentar før du vedhæfter billeder.', 'error');
     const photos = [...$('commentPhotos').files, ...$('commentCamera').files];
     if (photos.some(file => !Object.hasOwn(photoTypes, file.type) || file.size > photoLimit || file.size === 0)) {
-        return showToast('Use JPEG, PNG, WebP or GIF photos up to 10 MB each.', 'error');
+        return showToast('Brug JPEG, PNG, WebP eller GIF på højst 10 MB pr. billede.', 'error');
     }
     const ideaId = openIdeaId;
     ideaBusy = true;
@@ -319,7 +330,7 @@ async function submitComment(event) {
             .insert({ idea_id: ideaId, author_name: bookerNameFromUser(currentUser), body })
             .select('id').single();
         if (error) {
-            showToast('Could not post the comment: ' + error.message, 'error');
+            showToast('Kommentaren kunne ikke gemmes: ' + error.message, 'error');
             return;
         }
         $('commentBody').value = '';
@@ -336,7 +347,7 @@ async function submitComment(event) {
             }
         }
         await loadIdeas();
-        if (failed) showToast(`Comment posted, but ${plural(failed, 'photo')} could not be uploaded. Please post them again.`, 'error');
+        if (failed) showToast(`Kommentaren er gemt, men ${failed} billeder kunne ikke uploades. Prøv igen.`, 'error');
         const list = $('commentList');
         list.lastElementChild && list.lastElementChild.scrollIntoView({ block: 'nearest' });
     } finally {
@@ -346,21 +357,21 @@ async function submitComment(event) {
 }
 
 async function deleteComment(commentId) {
-    if (!isAdminUser(currentUser) || ideaBusy || !window.confirm('Delete this comment?')) return;
+    if (!isAdminUser(currentUser) || ideaBusy || !window.confirm('Slet denne kommentar?')) return;
     ideaBusy = true;
     try {
         const comment = ideaComments.find(item => item.id === commentId);
-        if (!comment) return showToast('Comment not found. Refresh and try again.', 'error');
+        if (!comment) return showToast('Kommentaren blev ikke fundet. Genindlæs og prøv igen.', 'error');
         try {
             await removeCommentPhotos([comment]);
         } catch (error) {
-            showToast('Could not remove comment photos: ' + error.message, 'error');
+            showToast('Kommentarens billeder kunne ikke slettes: ' + error.message, 'error');
             await loadIdeas();
             return;
         }
         const { error } = await supabaseClient.from('idea_comments').delete().eq('id', commentId);
         if (error) {
-            showToast('Could not delete the comment: ' + error.message, 'error');
+            showToast('Kommentaren kunne ikke slettes: ' + error.message, 'error');
             return;
         }
         await loadIdeas();
@@ -372,24 +383,24 @@ async function deleteComment(commentId) {
 async function deleteIdea() {
     const idea = findIdea(openIdeaId);
     if (!idea || !canManageIdea(idea) || ideaBusy) return;
-    if (!window.confirm(`Delete "${idea.title}" with its votes, comments and photos?`)) return;
+    if (!window.confirm(`Slet "${idea.title}" med stemmer, kommentarer og billeder?`)) return;
     ideaBusy = true;
     try {
         try {
             await removeCommentPhotos(ideaComments.filter(comment => comment.idea_id === idea.id));
         } catch (error) {
-            showToast('Could not remove idea photos: ' + error.message, 'error');
+            showToast('Idéens billeder kunne ikke slettes: ' + error.message, 'error');
             await loadIdeas();
             return;
         }
         const { error } = await supabaseClient.from('ideas').delete().eq('id', idea.id);
         if (error) {
-            showToast('Could not delete the idea: ' + error.message, 'error');
+            showToast('Idéen kunne ikke slettes: ' + error.message, 'error');
             return;
         }
         closeIdeaDetails();
         await loadIdeas();
-        showToast('Idea deleted.', 'success');
+        showToast('Idéen er slettet.', 'success');
     } finally {
         ideaBusy = false;
     }
@@ -398,8 +409,8 @@ async function deleteIdea() {
 // ===== ADD / EDIT =====
 function openIdeaForm(idea) {
     editingIdea = idea || null;
-    $('ideaFormTitle').textContent = idea ? 'Edit idea' : 'New idea';
-    $('ideaFormSubmit').textContent = idea ? 'Save' : 'Add idea';
+    $('ideaFormTitle').textContent = idea ? 'Rediger idé' : 'Ny idé';
+    $('ideaFormSubmit').textContent = idea ? 'Gem' : 'Tilføj idé';
     $('ideaFormName').value = idea ? idea.title : '';
     $('ideaFormComments').value = idea ? idea.comments : '';
     $('ideaFormBudget').value = idea && idea.estimated_budget !== null ? String(idea.estimated_budget) : '';
@@ -440,13 +451,13 @@ async function submitIdeaForm(event) {
             ? await supabaseClient.from('ideas').update(parsed.value).eq('id', editingIdea.id)
             : await supabaseClient.from('ideas').insert({ author_name: bookerNameFromUser(currentUser), ...parsed.value });
         if (error) {
-            $('ideaFormError').textContent = error.code === '42501' ? 'Only the author can change this idea.' : error.message;
+            $('ideaFormError').textContent = error.code === '42501' ? 'Kun forfatteren eller en administrator kan ændre idéen.' : error.message;
             return;
         }
         const wasEdit = !!editingIdea;
         closeIdeaForm();
         await loadIdeas();
-        showToast(wasEdit ? 'Idea updated.' : 'Idea added.', 'success');
+        showToast(wasEdit ? 'Idéen er opdateret.' : 'Idéen er tilføjet.', 'success');
     } finally {
         ideaBusy = false;
         $('ideaFormSubmit').disabled = false;
@@ -455,7 +466,7 @@ async function submitIdeaForm(event) {
 
 document.addEventListener('DOMContentLoaded', () => {
     $('newIdeaBtn').addEventListener('click', () => openIdeaForm(null));
-    for (const button of document.querySelectorAll('.subtab-btn')) {
+    for (const button of document.querySelectorAll('#projectsTab .subtab-btn')) {
         button.addEventListener('click', () => setProjectView(button.dataset.view));
     }
     $('helpBtn').addEventListener('click', () => {
@@ -476,18 +487,18 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     $('ideaDelete').addEventListener('click', deleteIdea);
     $('commentForm').addEventListener('submit', submitComment);
-    $('attachPhotoBtn').addEventListener('click', openPhotoPicker);
+    $('attachPhotoBtn').addEventListener('click', () => openPhotoPicker());
     $('photoPickerClose').addEventListener('click', closePhotoPicker);
     $('photoPickerModal').addEventListener('click', event => { if (event.target === $('photoPickerModal')) closePhotoPicker(); });
-    for (const [buttonId, inputId] of [['takePhotoBtn', 'commentCamera'], ['choosePhotoBtn', 'commentPhotos']]) {
+    for (const [buttonId, inputKey] of [['takePhotoBtn', 'camera'], ['choosePhotoBtn', 'photos']]) {
         $(buttonId).addEventListener('click', () => {
             closePhotoPicker();
-            $(inputId).click();
+            $(photoGroup(photoPickerPrefix)[inputKey]).click();
         });
-        $(inputId).addEventListener('change', updatePhotoSelection);
     }
+    for (const id of ['commentCamera', 'commentPhotos']) $(id).addEventListener('change', () => updatePhotoSelection());
     $('clearPhotosBtn').addEventListener('click', () => {
-        clearPhotoSelection();
+        clearPhotoSelection(photoPickerPrefix);
         closePhotoPicker();
     });
     $('ideaFormClose').addEventListener('click', closeIdeaForm);

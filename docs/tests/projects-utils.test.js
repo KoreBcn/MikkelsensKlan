@@ -24,16 +24,16 @@ test('voter labels show the names for the selected idea and handle no votes', ()
         { idea_id: 'b', voter_name: 'Berta' },
         { idea_id: 'a', voter_name: 'Carlos' },
     ];
-    assert.equal(formatVoters(votes, 'a'), 'Voted by: Anna, Carlos');
-    assert.equal(formatVoters(votes, 'b'), 'Voted by: Berta');
-    assert.equal(formatVoters(votes, 'c'), 'No votes yet');
+    assert.equal(formatVoters(votes, 'a'), 'Stemmer fra: Anna, Carlos');
+    assert.equal(formatVoters(votes, 'b'), 'Stemmer fra: Berta');
+    assert.equal(formatVoters(votes, 'c'), 'Ingen stemmer endnu');
 });
 
 test('parseIdeaForm requires a title and validates optional budget and date', () => {
-    assert.match(parseIdeaForm({ title: '  ' }).error, /title/);
-    assert.match(parseIdeaForm({ title: 'x', budget: '-5' }).error, /budget/);
-    assert.match(parseIdeaForm({ title: 'x', budget: 'abc' }).error, /budget/);
-    assert.match(parseIdeaForm({ title: 'x', startDate: '2026-13-01' }).error, /YYYY-MM-DD/);
+    assert.match(parseIdeaForm({ title: '  ' }).error, /titel/);
+    assert.match(parseIdeaForm({ title: 'x', budget: '-5' }).error, /[Bb]udget/);
+    assert.match(parseIdeaForm({ title: 'x', budget: 'abc' }).error, /[Bb]udget/);
+    assert.match(parseIdeaForm({ title: 'x', startDate: '2026-13-01' }).error, /ÅÅÅÅ-MM-DD/);
     assert.deepEqual(parseIdeaForm({ title: ' Cabin ', budget: '1500,50', startDate: '2027-06-01', timeRequired: ' 2 weeks ', comments: 'Nice' }).value, {
         title: 'Cabin', comments: 'Nice', estimated_budget: 1500.5, estimated_start_date: '2027-06-01', time_required: '2 weeks', status: 'Idea',
     });
@@ -45,5 +45,5 @@ test('parseIdeaForm requires a title and validates optional budget and date', ()
 
 test('formatBudget leaves empty values blank', () => {
     assert.equal(formatBudget(null), '');
-    assert.equal(formatBudget(12500), '12,500');
+    assert.equal(formatBudget(12500), '12.500');
 });

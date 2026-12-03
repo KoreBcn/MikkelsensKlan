@@ -80,16 +80,16 @@ function monthGrid(year, month) {
 }
 
 function validateBookingDates(start, end, { today, requireFuture }) {
-    if (!isValidIsoDate(start) || !isValidIsoDate(end)) return 'Use dates in YYYY-MM-DD format.';
-    if (end < start) return 'The end date cannot be before the start date.';
-    if (requireFuture && start < today) return 'Bookings cannot start in the past.';
+    if (!isValidIsoDate(start) || !isValidIsoDate(end)) return 'Brug datoformatet ÅÅÅÅ-MM-DD.';
+    if (end < start) return 'Slutdatoen kan ikke ligge før startdatoen.';
+    if (requireFuture && start < today) return 'Bookinger kan ikke starte i fortiden.';
     return '';
 }
 
 function bookerNameFromUser(user) {
     const meta = user && user.user_metadata && (user.user_metadata.display_name || user.user_metadata.name);
     if (meta && String(meta).trim()) return String(meta).trim();
-    return String((user && user.email) || 'Unknown').split('@')[0];
+    return String((user && user.email) || 'Ukendt').split('@')[0];
 }
 
 // Stable colour per user so the same person is recognisable on every device.

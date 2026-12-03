@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="da" data-theme="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -11,13 +11,16 @@
     <link rel="icon" href="icons/logo.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <title>MikkelsensKlan</title>
-    <link rel="stylesheet" href="styles.css?v=10">
+    <link rel="stylesheet" href="styles.css?v=14">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js"></script>
-    <script src="calendar-utils.js?v=4" defer></script>
-    <script src="projects-utils.js?v=3" defer></script>
-    <script src="app.js?v=7" defer></script>
-    <script src="projects.js?v=8" defer></script>
+    <script src="calendar-utils.js?v=5" defer></script>
+    <script src="projects-utils.js?v=4" defer></script>
+    <script src="community-utils.js?v=1" defer></script>
+    <script src="app.js?v=9" defer></script>
+    <script src="projects.js?v=9" defer></script>
+    <script src="community.js?v=2" defer></script>
+    <script src="doodles-events.js?v=2" defer></script>
 </head>
 <body>
 
@@ -25,27 +28,27 @@
     <form id="loginForm" class="auth-card">
         <img class="logo-icon auth-logo" src="icons/logo.svg" alt="MikkelsensKlan">
         <h1>MikkelsensKlan</h1>
-        <p>Sign in to continue.</p>
-        <label for="loginEmail">Email</label>
+        <p>Log ind for at fortsætte.</p>
+        <label for="loginEmail">E-mail</label>
         <input id="loginEmail" type="email" autocomplete="username" required>
-        <label for="loginPassword">Password</label>
+        <label for="loginPassword">Adgangskode</label>
         <input id="loginPassword" type="password" autocomplete="current-password" required>
         <p id="authMessage" class="auth-message" role="status" aria-live="polite"></p>
-        <button id="loginButton" class="btn-primary" type="submit">Sign in</button>
-        <button id="forgotButton" class="link-btn" type="button">Forgot password?</button>
+        <button id="loginButton" class="btn-primary" type="submit">Log ind</button>
+        <button id="forgotButton" class="link-btn" type="button">Glemt adgangskode?</button>
     </form>
 
     <form id="passwordForm" class="auth-card" hidden>
         <img class="logo-icon auth-logo" src="icons/logo.svg" alt="MikkelsensKlan">
-        <h1>Choose a password</h1>
-        <p id="passwordIntro">Set a password to finish setting up your account.</p>
-        <label for="newPassword">New password</label>
+        <h1>Vælg en adgangskode</h1>
+        <p id="passwordIntro">Vælg en adgangskode for at færdiggøre din konto.</p>
+        <label for="newPassword">Ny adgangskode</label>
         <input id="newPassword" type="password" autocomplete="new-password" minlength="8" required>
-        <label for="confirmPassword">Repeat password</label>
+        <label for="confirmPassword">Gentag adgangskoden</label>
         <input id="confirmPassword" type="password" autocomplete="new-password" minlength="8" required>
         <p id="passwordMessage" class="auth-message" role="status" aria-live="polite"></p>
-        <button id="passwordButton" class="btn-primary" type="submit">Save password</button>
-        <button id="passwordCancel" class="link-btn" type="button">Cancel</button>
+        <button id="passwordButton" class="btn-primary" type="submit">Gem adgangskode</button>
+        <button id="passwordCancel" class="link-btn" type="button">Annuller</button>
     </form>
 </section>
 
@@ -58,18 +61,21 @@
         </div>
         <nav>
             <button class="mobile-menu-btn" id="tabMenuToggle" type="button"
-                aria-label="Toggle navigation tabs" aria-controls="tabSwitcher" aria-expanded="false">
+                aria-label="Åbn eller luk menuen" aria-controls="tabSwitcher" aria-expanded="false">
                 <span></span><span></span><span></span>
             </button>
             <div class="tab-switcher" id="tabSwitcher">
-                <button class="tab-btn active" type="button" data-tab="calendar">📅 Calendar</button>
-                <button class="tab-btn" type="button" data-tab="projects">💡 Projects</button>
+                <button class="tab-btn active" type="button" data-tab="calendar">📅 Kalender</button>
+                <button class="tab-btn" type="button" data-tab="projects">💡 Projekter</button>
+                <button class="tab-btn" type="button" data-tab="initiatives">🗳️ Initiativer</button>
+                <button class="tab-btn" type="button" data-tab="doodles">🗓️ Doodles</button>
+                <button class="tab-btn" type="button" data-tab="posts">📝 Opslag</button>
             </div>
         </nav>
         <div class="account-controls">
             <span id="signedInName" class="signed-in-email"></span>
             <span id="adminBadge" class="admin-badge" hidden>(admin)</span>
-            <button id="signOutButton" class="sign-out-btn" type="button" aria-label="Sign out" title="Sign out">
+            <button id="signOutButton" class="sign-out-btn" type="button" aria-label="Log ud" title="Log ud">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M10 17l5-5-5-5"/><path d="M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/>
                 </svg>
@@ -81,79 +87,170 @@
 <main>
 <section id="calendarTab" class="tab-panel">
     <div class="calendar-toolbar">
-        <button class="icon-btn" id="prevMonth" type="button" aria-label="Previous month" title="Previous month">‹</button>
+        <button class="icon-btn" id="prevMonth" type="button" aria-label="Forrige måned" title="Forrige måned">‹</button>
         <h2 id="monthTitle" aria-live="polite"></h2>
-        <button class="icon-btn" id="nextMonth" type="button" aria-label="Next month" title="Next month">›</button>
-        <button class="today-btn" id="todayBtn" type="button" aria-label="Go to today" title="Go to today">Today</button>
+        <button class="icon-btn" id="nextMonth" type="button" aria-label="Næste måned" title="Næste måned">›</button>
+        <button class="today-btn" id="todayBtn" type="button" aria-label="Gå til i dag" title="Gå til i dag">I dag</button>
     </div>
 
-    <div class="calendar" id="calendar" role="grid" aria-label="Booking calendar"></div>
+    <div class="calendar-event-toolbar"><button id="newEventBtn" class="today-btn" type="button" hidden>Opret begivenhed</button></div>
+    <div class="calendar" id="calendar" role="grid" aria-label="Bookingkalender"></div>
 
     <section class="booking-list-section">
-        <h3>Upcoming bookings</h3>
+        <h3>Begivenheder i denne måned</h3>
+        <ul class="booking-list" id="eventList"></ul>
+        <p class="empty-note" id="eventEmpty" hidden>Ingen begivenheder i denne måned.</p>
+    </section>
+
+    <section class="booking-list-section">
+        <h3>Kommende bookinger</h3>
         <ul class="booking-list" id="bookingList"></ul>
-        <p class="empty-note" id="bookingEmpty" hidden>No upcoming bookings.</p>
+        <p class="empty-note" id="bookingEmpty" hidden>Ingen kommende bookinger.</p>
     </section>
 </section>
 
 <section id="projectsTab" class="tab-panel" hidden>
     <div class="calendar-toolbar">
-        <h2 class="projects-title">Projects</h2>
+        <h2 class="projects-title">Projekter</h2>
         <div class="toolbar-actions">
-            <button class="btn-primary btn-with-icon" id="newIdeaBtn" type="button" aria-label="Add a new idea" title="Add a new idea">
-                <span aria-hidden="true">＋</span> New idea
+            <button class="btn-primary btn-with-icon" id="newIdeaBtn" type="button" aria-label="Tilføj en idé" title="Tilføj en idé">
+                <span aria-hidden="true">＋</span> Ny idé
             </button>
-            <button class="icon-btn" id="helpBtn" type="button" aria-label="How ranking and status work" title="How ranking and status work">?</button>
+            <button class="icon-btn" id="helpBtn" type="button" aria-label="Sådan fungerer rangering og status" title="Sådan fungerer rangering og status">?</button>
         </div>
     </div>
     <div class="subtabs" role="tablist">
-        <button class="subtab-btn active" id="subtabIdeas" data-view="ideas" type="button" role="tab" aria-selected="true">Ideas <span class="subtab-count" id="ideasCount"></span></button>
-        <button class="subtab-btn" id="subtabCompleted" data-view="completed" type="button" role="tab" aria-selected="false">Completed <span class="subtab-count" id="completedCount"></span></button>
+        <button class="subtab-btn active" id="subtabIdeas" data-view="ideas" type="button" role="tab" aria-selected="true">Idéer <span class="subtab-count" id="ideasCount"></span></button>
+        <button class="subtab-btn" id="subtabCompleted" data-view="completed" type="button" role="tab" aria-selected="false">Afsluttede <span class="subtab-count" id="completedCount"></span></button>
     </div>
     <ol class="idea-list" id="ideaList"></ol>
-    <p class="empty-note" id="ideaEmpty" hidden>No ideas yet. Add the first one.</p>
+    <p class="empty-note" id="ideaEmpty" hidden>Ingen idéer endnu. Tilføj den første.</p>
     <ol class="idea-list" id="completedList" hidden></ol>
-    <p class="empty-note" id="completedEmpty" hidden>Nothing completed yet.</p>
+    <p class="empty-note" id="completedEmpty" hidden>Ingen afsluttede idéer endnu.</p>
+</section>
+
+<section id="initiativesTab" class="tab-panel" hidden>
+    <div class="calendar-toolbar">
+        <h2 class="projects-title">Initiativer</h2>
+        <button id="newInitiativeBtn" class="btn-primary" type="button">Nyt initiativ</button>
+    </div>
+    <div class="subtabs" aria-label="Initiativer">
+        <button id="initiativeVotingTab" class="subtab-btn active" type="button">Afstemning</button>
+        <button id="initiativeClosedTab" class="subtab-btn" type="button">Afsluttede</button>
+    </div>
+    <p class="empty-note">Initiativer godkendes, når flere stemmer for end imod. Ved stemmelighed eller ingen stemmer afvises de.</p>
+    <ul class="idea-list" id="initiativeList"></ul>
+    <p class="empty-note" id="initiativeEmpty" hidden>Ingen initiativer her endnu.</p>
+</section>
+
+<section id="doodlesTab" class="tab-panel" hidden>
+    <div class="calendar-toolbar">
+        <h2 class="projects-title">Doodles</h2>
+        <button id="newDoodleBtn" class="btn-primary" type="button" hidden>Ny afstemning</button>
+    </div>
+    <div class="subtabs" aria-label="Doodles">
+        <button id="doodleVotingTab" class="subtab-btn active" type="button">Afstemning</button>
+        <button id="doodleCompletedTab" class="subtab-btn" type="button">Afsluttede</button>
+    </div>
+    <p class="empty-note">Stem for, om du kan eller ikke kan på hver dato. Du kan ændre eller fjerne dit valg indtil fristen.</p>
+    <p id="doodleStatus" class="empty-note" role="status" aria-live="polite"></p>
+    <ul class="idea-list" id="doodleList"></ul>
+    <p class="empty-note" id="doodleEmpty" hidden>Ingen afstemninger her endnu.</p>
+</section>
+
+<section id="postsTab" class="tab-panel" hidden>
+    <div class="calendar-toolbar">
+        <h2 class="projects-title">Opslag</h2>
+        <button id="newPostBtn" class="btn-primary" type="button">Nyt opslag</button>
+    </div>
+    <div class="posts-layout">
+        <div>
+            <div class="posts-filter">
+                <h3 id="postsHeading"></h3>
+                <button id="postsShowMonth" class="today-btn" type="button">Vis hele måneden</button>
+            </div>
+            <div id="postsList" class="posts-list"></div>
+            <p class="empty-note" id="postsEmpty" hidden>Ingen opslag i denne periode.</p>
+        </div>
+        <aside class="posts-calendar" aria-label="Opslagskalender">
+            <div class="calendar-toolbar">
+                <button id="postsPrevMonth" class="icon-btn" type="button" aria-label="Forrige måned">‹</button>
+                <h2 id="postsMonthTitle"></h2>
+                <button id="postsNextMonth" class="icon-btn" type="button" aria-label="Næste måned">›</button>
+            </div>
+            <div id="postsCalendar" class="posts-calendar-grid"></div>
+        </aside>
+    </div>
 </section>
 </main>
 
 <!-- Selection bar: appears after tapping one or two days -->
 <div class="selection-bar" id="selectionBar" hidden>
     <span id="selectionText"></span>
-    <button class="icon-btn" id="selectionClear" type="button" aria-label="Clear selection" title="Clear selection">✕</button>
-    <button class="btn-primary" id="selectionBook" type="button" aria-label="Book selected days" title="Book selected days">Book</button>
+    <button class="icon-btn" id="selectionClear" type="button" aria-label="Ryd valg" title="Ryd valg">✕</button>
+    <button class="btn-primary" id="selectionBook" type="button" aria-label="Book de valgte dage" title="Book de valgte dage">Book</button>
 </div>
 
 <!-- Add / edit booking -->
 <div class="modal-overlay" id="bookingModal">
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="bookingModalTitle">
         <div class="modal-header">
-            <h2 id="bookingModalTitle">New booking</h2>
-            <button class="modal-close" id="bookingClose" type="button" aria-label="Close" title="Close">✕</button>
+            <h2 id="bookingModalTitle">Ny booking</h2>
+            <button class="modal-close" id="bookingClose" type="button" aria-label="Luk" title="Luk">✕</button>
         </div>
         <p class="booking-owner" id="bookingOwner"></p>
         <form id="bookingForm" novalidate>
             <div class="form-grid">
                 <div class="form-group">
-                    <label for="bookingStart">From (YYYY-MM-DD)</label>
-                    <input id="bookingStart" type="text" inputmode="numeric" placeholder="YYYY-MM-DD" autocomplete="off" required>
+                    <label for="bookingStart">Fra (ÅÅÅÅ-MM-DD)</label>
+                    <input id="bookingStart" type="text" inputmode="numeric" placeholder="ÅÅÅÅ-MM-DD" autocomplete="off" required>
                 </div>
                 <div class="form-group">
-                    <label for="bookingEnd">To (YYYY-MM-DD)</label>
-                    <input id="bookingEnd" type="text" inputmode="numeric" placeholder="YYYY-MM-DD" autocomplete="off" required>
+                    <label for="bookingEnd">Til (ÅÅÅÅ-MM-DD)</label>
+                    <input id="bookingEnd" type="text" inputmode="numeric" placeholder="ÅÅÅÅ-MM-DD" autocomplete="off" required>
                 </div>
                 <div class="form-group form-group-full">
-                    <label for="bookingComment">Comment</label>
-                    <textarea id="bookingComment" rows="3" maxlength="500" placeholder="Optional note"></textarea>
+                    <label for="bookingComment">Kommentar</label>
+                    <textarea id="bookingComment" rows="3" maxlength="500" placeholder="Valgfri bemærkning"></textarea>
                 </div>
             </div>
             <p class="form-error" id="bookingError" role="alert"></p>
             <div class="modal-actions">
-                <button type="button" class="icon-btn icon-btn-danger" id="bookingCancelBooking" aria-label="Cancel this booking" title="Cancel this booking">
+                <button type="button" class="icon-btn icon-btn-danger" id="bookingCancelBooking" aria-label="Annuller denne booking" title="Annuller denne booking">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/></svg>
                 </button>
                 <button type="submit" class="btn-primary" id="bookingSubmit">Book</button>
             </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal-overlay" id="eventModal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="eventFormTitle">
+        <div class="modal-header"><h2 id="eventFormTitle">Ny begivenhed</h2><button class="modal-close" id="eventClose" type="button" aria-label="Luk">✕</button></div>
+        <form id="eventForm">
+            <div class="form-grid">
+                <div class="form-group form-group-full"><label for="eventTitle">Titel</label><input id="eventTitle" maxlength="120" required></div>
+                <div class="form-group form-group-full"><label for="eventDescription">Beskrivelse</label><textarea id="eventDescription" rows="3" maxlength="2000"></textarea></div>
+                <div class="form-group"><label for="eventStart">Fra</label><input id="eventStart" type="date" required></div>
+                <div class="form-group"><label for="eventEnd">Til</label><input id="eventEnd" type="date" required></div>
+            </div>
+            <p class="form-error" id="eventError" role="alert"></p>
+            <div class="modal-actions"><button id="eventDelete" class="today-btn" type="button" hidden>Slet</button><button id="eventSave" class="btn-primary" type="submit">Gem</button></div>
+        </form>
+    </div>
+</div>
+
+<div class="modal-overlay" id="doodleFormModal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="doodleFormTitle">
+        <div class="modal-header"><h2 id="doodleFormTitle">Ny afstemning</h2><button class="modal-close" id="doodleFormClose" type="button" aria-label="Luk">✕</button></div>
+        <form id="doodleForm">
+            <div class="form-group"><label for="doodleTitle">Titel</label><input id="doodleTitle" maxlength="120" required></div>
+            <div class="form-group"><label for="doodleDescription">Beskrivelse</label><textarea id="doodleDescription" rows="3" maxlength="2000"></textarea></div>
+            <div class="form-group"><label for="doodleDeadline">Afstemningsfrist (dansk tid)</label><input id="doodleDeadline" type="datetime-local" required><small>Ved skift til vintertid bruges det sidste af de to ens tidspunkter.</small></div>
+            <fieldset class="doodle-dates-fieldset"><legend>Datoer</legend><div id="doodleDateInputs"></div><button id="addDoodleDate" class="today-btn" type="button">Tilføj dato</button></fieldset>
+            <p id="doodleFormError" class="form-error" role="alert"></p>
+            <div class="modal-actions"><button class="btn-primary" type="submit">Opret</button></div>
         </form>
     </div>
 </div>
@@ -163,26 +260,26 @@
     <div class="modal modal-tall" role="dialog" aria-modal="true" aria-labelledby="ideaTitle">
         <div class="modal-header">
             <h2 id="ideaTitle"></h2>
-            <button class="modal-close" id="ideaClose" type="button" aria-label="Close" title="Close">✕</button>
+            <button class="modal-close" id="ideaClose" type="button" aria-label="Luk" title="Luk">✕</button>
         </div>
         <p class="booking-owner" id="ideaMeta"></p>
         <div class="idea-actions">
             <button class="vote-btn" id="ideaVote" type="button"></button>
             <span class="idea-voters" id="ideaVoters" tabindex="0"></span>
-            <button class="icon-btn" id="ideaEdit" type="button" aria-label="Edit idea" title="Edit idea">✎</button>
-            <button class="icon-btn icon-btn-danger" id="ideaDelete" type="button" aria-label="Delete idea" title="Delete idea">
+            <button class="icon-btn" id="ideaEdit" type="button" aria-label="Rediger idé" title="Rediger idé">✎</button>
+            <button class="icon-btn icon-btn-danger" id="ideaDelete" type="button" aria-label="Slet idé" title="Slet idé">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/></svg>
             </button>
         </div>
         <dl class="idea-facts" id="ideaFacts"></dl>
         <p class="idea-description" id="ideaDescription"></p>
-        <h3 class="idea-comments-title">Comments <span id="ideaCommentCount"></span></h3>
+        <h3 class="idea-comments-title">Kommentarer <span id="ideaCommentCount"></span></h3>
         <ul class="comment-list" id="commentList"></ul>
         <form class="comment-form" id="commentForm" novalidate>
-            <label class="sr-only" for="commentBody">Add a comment</label>
-            <textarea id="commentBody" rows="2" maxlength="1000" placeholder="Add a comment" required></textarea>
+            <label class="sr-only" for="commentBody">Tilføj en kommentar</label>
+            <textarea id="commentBody" rows="2" maxlength="1000" placeholder="Tilføj en kommentar" required></textarea>
             <div class="photo-attachment">
-                <button class="attach-photo-btn" id="attachPhotoBtn" type="button" aria-haspopup="dialog" aria-label="Attach photos" title="Attach photos">
+                <button class="attach-photo-btn" id="attachPhotoBtn" type="button" aria-haspopup="dialog" aria-label="Vedhæft billeder" title="Vedhæft billeder">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5 12.8 19.7a5.4 5.4 0 0 1-7.6-7.6l8.4-8.4a3.6 3.6 0 0 1 5.1 5.1l-8.3 8.3a1.8 1.8 0 0 1-2.6-2.6l7.8-7.8"/></svg>
                 </button>
                 <span id="photoCount" class="photo-count" aria-hidden="true" hidden></span>
@@ -190,7 +287,7 @@
             </div>
             <input class="sr-only" id="commentPhotos" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple tabindex="-1" aria-hidden="true">
             <input class="sr-only" id="commentCamera" type="file" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true">
-            <button type="submit" class="btn-primary" id="commentSubmit">Post</button>
+            <button type="submit" class="btn-primary" id="commentSubmit">Send</button>
         </form>
     </div>
 </div>
@@ -199,20 +296,20 @@
 <div class="modal-overlay" id="photoPickerModal">
     <div class="modal photo-picker" role="dialog" aria-modal="true" aria-labelledby="photoPickerTitle">
         <div class="modal-header">
-            <h2 id="photoPickerTitle">Add photos</h2>
-            <button class="modal-close" id="photoPickerClose" type="button" aria-label="Close" title="Close">✕</button>
+            <h2 id="photoPickerTitle">Tilføj billeder</h2>
+            <button class="modal-close" id="photoPickerClose" type="button" aria-label="Luk" title="Luk">✕</button>
         </div>
-        <p class="photo-picker-hint">JPEG, PNG, WebP or GIF, up to 10 MB each.</p>
+        <p class="photo-picker-hint">JPEG, PNG, WebP eller GIF, højst 10 MB pr. billede.</p>
         <div class="photo-picker-actions">
             <button class="photo-choice" id="takePhotoBtn" type="button">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h3l1.5-2h7L17 6h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="3.5"/></svg>
-                Take picture
+                Tag et billede
             </button>
             <button class="photo-choice" id="choosePhotoBtn" type="button">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 16-5-5L5 21"/></svg>
-                Choose files
+                Vælg filer
             </button>
-            <button class="photo-clear" id="clearPhotosBtn" type="button" hidden>Remove selected photos</button>
+            <button class="photo-clear" id="clearPhotosBtn" type="button" hidden>Fjern valgte billeder</button>
         </div>
     </div>
 </div>
@@ -221,46 +318,119 @@
 <div class="modal-overlay" id="ideaFormModal">
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="ideaFormTitle">
         <div class="modal-header">
-            <h2 id="ideaFormTitle">New idea</h2>
-            <button class="modal-close" id="ideaFormClose" type="button" aria-label="Close" title="Close">✕</button>
+            <h2 id="ideaFormTitle">Ny idé</h2>
+            <button class="modal-close" id="ideaFormClose" type="button" aria-label="Luk" title="Luk">✕</button>
         </div>
         <form id="ideaForm" novalidate>
             <div class="form-grid">
                 <div class="form-group form-group-full">
-                    <label for="ideaFormName">Title</label>
+                    <label for="ideaFormName">Titel</label>
                     <input id="ideaFormName" type="text" maxlength="120" required autocomplete="off">
                 </div>
                 <div class="form-group form-group-full">
                     <label for="ideaFormStatus">Status</label>
                     <select id="ideaFormStatus">
-                        <option>Idea</option>
-                        <option>Planning</option>
-                        <option>Approved</option>
-                        <option>Implementing</option>
-                        <option>Done</option>
+                        <option value="Idea">Idé</option>
+                        <option value="Planning">Planlægning</option>
+                        <option value="Approved">Godkendt</option>
+                        <option value="Implementing">I gang</option>
+                        <option value="Done">Færdig</option>
                     </select>
                 </div>
                 <div class="form-group form-group-full">
-                    <label for="ideaFormComments">Comments</label>
-                    <textarea id="ideaFormComments" rows="3" maxlength="2000" placeholder="Describe the idea"></textarea>
+                    <label for="ideaFormComments">Beskrivelse</label>
+                    <textarea id="ideaFormComments" rows="3" maxlength="2000" placeholder="Beskriv idéen"></textarea>
                 </div>
                 <div class="form-group">
-                    <label for="ideaFormBudget">Estimated budget</label>
-                    <input id="ideaFormBudget" type="text" inputmode="decimal" placeholder="e.g. 1500" autocomplete="off">
+                    <label for="ideaFormBudget">Forventet budget</label>
+                    <input id="ideaFormBudget" type="text" inputmode="decimal" placeholder="f.eks. 1500" autocomplete="off">
                 </div>
                 <div class="form-group">
-                    <label for="ideaFormStart">Estimated start (YYYY-MM-DD)</label>
-                    <input id="ideaFormStart" type="text" inputmode="numeric" placeholder="YYYY-MM-DD" autocomplete="off">
+                    <label for="ideaFormStart">Forventet start (ÅÅÅÅ-MM-DD)</label>
+                    <input id="ideaFormStart" type="text" inputmode="numeric" placeholder="ÅÅÅÅ-MM-DD" autocomplete="off">
                 </div>
                 <div class="form-group form-group-full">
-                    <label for="ideaFormTime">Time required</label>
-                    <input id="ideaFormTime" type="text" maxlength="60" placeholder="e.g. 2 weekends" autocomplete="off">
+                    <label for="ideaFormTime">Forventet tidsforbrug</label>
+                    <input id="ideaFormTime" type="text" maxlength="60" placeholder="f.eks. 2 weekender" autocomplete="off">
                 </div>
             </div>
             <p class="form-error" id="ideaFormError" role="alert"></p>
             <div class="modal-actions">
-                <button type="submit" class="btn-primary" id="ideaFormSubmit">Add idea</button>
+                <button type="submit" class="btn-primary" id="ideaFormSubmit">Tilføj idé</button>
             </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal-overlay" id="initiativeModal">
+    <div class="modal modal-tall" role="dialog" aria-modal="true" aria-labelledby="initiativeTitle">
+        <div class="modal-header"><h2 id="initiativeTitle"></h2><button class="modal-close" id="initiativeClose" type="button" aria-label="Luk">✕</button></div>
+        <p id="initiativeMeta" class="booking-owner"></p>
+        <p id="initiativeDescription" class="idea-description"></p>
+        <div id="initiativeVoteActions" class="initiative-votes">
+            <button id="initiativeYes" class="vote-choice initiative-positive" type="button">👍 For</button>
+            <button id="initiativeNo" class="vote-choice initiative-negative" type="button">👎 Imod</button>
+        </div>
+        <p id="initiativeResult" class="booking-owner"></p>
+        <div class="initiative-management">
+            <button id="initiativeEdit" class="today-btn" type="button" hidden>Rediger</button>
+            <button id="initiativeDelete" class="today-btn" type="button" hidden>Slet</button>
+        </div>
+        <h3 class="idea-comments-title">Kommentarer</h3>
+        <ul id="initiativeComments" class="comment-list"></ul>
+        <form id="initiativeCommentForm" class="comment-form">
+            <label class="sr-only" for="initiativeCommentBody">Tilføj en kommentar</label>
+            <textarea id="initiativeCommentBody" rows="2" maxlength="1000" placeholder="Tilføj en kommentar" required></textarea>
+            <div id="initiativeCommentPhotoSlot"></div>
+            <button class="btn-primary" type="submit">Send</button>
+        </form>
+    </div>
+</div>
+
+<div class="modal-overlay" id="initiativeFormModal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="initiativeFormTitle">
+        <div class="modal-header"><h2 id="initiativeFormTitle">Nyt initiativ</h2><button class="modal-close" id="initiativeFormClose" type="button" aria-label="Luk">✕</button></div>
+        <form id="initiativeForm">
+            <div class="form-grid">
+                <div class="form-group form-group-full"><label for="initiativeName">Titel</label><input id="initiativeName" maxlength="120" required></div>
+                <div class="form-group form-group-full"><label for="initiativeText">Beskrivelse</label><textarea id="initiativeText" rows="3" maxlength="2000"></textarea></div>
+                <div class="form-group"><label for="initiativeDeadline">Afstemningsfrist (dansk tid)</label><input id="initiativeDeadline" type="datetime-local" required><small>Ved skift til vintertid bruges det sidste af de to ens tidspunkter.</small></div>
+            </div>
+            <p class="form-error" id="initiativeFormError" role="alert"></p>
+            <div class="modal-actions"><button class="btn-primary" type="submit">Gem</button></div>
+        </form>
+    </div>
+</div>
+
+<div class="modal-overlay" id="postModal">
+    <div class="modal modal-tall" role="dialog" aria-modal="true" aria-labelledby="postTitle">
+        <div class="modal-header"><h2 id="postTitle">Opslag</h2><button class="modal-close" id="postClose" type="button" aria-label="Luk">✕</button></div>
+        <p id="postMeta" class="booking-owner"></p>
+        <p id="postBody" class="idea-description"></p>
+        <div id="postPhotos" class="comment-photos"></div>
+        <div class="initiative-management">
+            <button id="postEdit" class="today-btn" type="button" hidden>Rediger</button>
+            <button id="postDelete" class="today-btn" type="button" hidden>Slet</button>
+        </div>
+        <h3 class="idea-comments-title">Svar</h3>
+        <ul id="postComments" class="comment-list"></ul>
+        <form id="postCommentForm" class="comment-form">
+            <label class="sr-only" for="postCommentBody">Skriv et svar</label>
+            <textarea id="postCommentBody" rows="2" maxlength="1000" placeholder="Skriv et svar" required></textarea>
+            <div id="postCommentPhotoSlot"></div>
+            <button class="btn-primary" type="submit">Send</button>
+        </form>
+    </div>
+</div>
+
+<div class="modal-overlay" id="postFormModal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="postFormTitle">
+        <div class="modal-header"><h2 id="postFormTitle">Nyt opslag</h2><button class="modal-close" id="postFormClose" type="button" aria-label="Luk">✕</button></div>
+        <form id="postForm">
+            <div class="form-group"><label for="postFormBody">Opslag</label><textarea id="postFormBody" rows="5" maxlength="5000" required placeholder="Skriv dit opslag"></textarea></div>
+            <div id="postFormPhotoSlot"></div>
+            <p class="form-error" id="postFormError" role="alert"></p>
+            <div class="modal-actions"><button class="btn-primary" type="submit">Gem</button></div>
         </form>
     </div>
 </div>
@@ -269,20 +439,20 @@
 <div class="modal-overlay" id="helpModal">
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
         <div class="modal-header">
-            <h2 id="helpTitle">How Projects work</h2>
-            <button class="modal-close" id="helpClose" type="button" aria-label="Close" title="Close">✕</button>
+            <h2 id="helpTitle">Sådan fungerer projekter</h2>
+            <button class="modal-close" id="helpClose" type="button" aria-label="Luk" title="Luk">✕</button>
         </div>
         <div class="help-body">
-            <p><strong>Voting.</strong> Everyone can vote once on every idea (tap again to take your vote back). The ideas with the most votes rank highest; ties share a rank and the older idea is listed first.</p>
-            <p><strong>Status.</strong> The author moves an idea through:</p>
+            <p><strong>Afstemning.</strong> Alle kan stemme én gang på hver idé. Tryk igen for at trække din stemme tilbage. Idéer med flest stemmer ligger øverst; ved lige mange stemmer deler idéerne placering, og den ældste vises først.</p>
+            <p><strong>Status.</strong> Ophavsmanden ændrer idéens status:</p>
             <ol class="help-steps">
-                <li><strong>Idea</strong>: just suggested</li>
-                <li><strong>Planning</strong>: being worked out</li>
-                <li><strong>Approved</strong>: agreed, not started</li>
-                <li><strong>Implementing</strong>: ongoing, highlighted with a <span class="help-green">green outline</span></li>
-                <li><strong>Done</strong>: leaves the ranking and moves to <em>Completed</em></li>
+                <li><strong>Idé</strong>: netop foreslået</li>
+                <li><strong>Planlægning</strong>: under planlægning</li>
+                <li><strong>Godkendt</strong>: besluttet, men ikke påbegyndt</li>
+                <li><strong>I gang</strong>: arbejdet er i gang, markeret med en <span class="help-green">grøn kant</span></li>
+                <li><strong>Færdig</strong>: flyttes fra rangeringen til <em>Afsluttede</em></li>
             </ol>
-            <p><strong>Who can do what.</strong> Everyone can vote and comment, including attaching photos to comments. Only the author and admins can edit, change the status of, or delete an idea. Completed ideas can no longer be voted on, but can still be commented.</p>
+            <p><strong>Rettigheder.</strong> Alle kan stemme og kommentere med billeder. Kun ophavsmanden og administratorer kan redigere, ændre status eller slette en idé. Afsluttede idéer kan ikke længere få stemmer, men kan stadig kommenteres.</p>
         </div>
     </div>
 </div>

@@ -1,7 +1,7 @@
 'use strict';
 
-const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const WEEKDAYS = ['Man', 'Tir', 'Ons', 'Tor', 'Fre', 'Lør', 'Søn'];
+const MONTHS = ['januar', 'februar', 'marts', 'april', 'maj', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'december'];
 
 let supabaseClient = null;
 let currentUser = null;
@@ -43,7 +43,7 @@ async function loadBookings() {
         .eq('status', 'active')
         .order('start_date', { ascending: true });
     if (error) {
-        showToast('Failed to load bookings: ' + error.message, 'error');
+        showToast('Bookinger kunne ikke hentes: ' + error.message, 'error');
         return;
     }
     bookings = data;
@@ -53,13 +53,13 @@ async function loadBookings() {
 // Emails are produced from a server-side outbox; this only asks the server to deliver pending ones.
 async function deliverNotifications() {
     const { error } = await supabaseClient.functions.invoke('send-booking-emails');
-    if (error) showToast('Saved, but email notification failed. It will be retried on the next change.', 'error');
+    if (error) showToast('Gemt, men e-mailen kunne ikke sendes. Der forsøges igen ved næste ændring.', 'error');
 }
 
 function describeSaveError(error) {
-    if (error.code === '23P01') return 'Those days overlap another booking. The calendar has been refreshed.';
-    if (error.code === '42501') return 'You can only change your own bookings.';
-    return error.message || 'Could not save the booking.';
+    if (error.code === '23P01') return 'Datoerne overlapper en anden booking. Kalenderen er opdateret.';
+    if (error.code === '42501') return 'Du kan kun ændre dine egne bookinger.';
+    return error.message || 'Bookingen kunne ikke gemmes.';
 }
 
 // ===== RENDERING =====
@@ -81,6 +81,7 @@ function renderCalendar() {
     for (const week of monthGrid(viewYear, viewMonth)) {
         for (const cell of week) {
             const dayBookings = bookingsOnDate(bookings, cell.date);
+            const dayEvents = specialEvents.filter(event => event.start_date <= cell.date && event.end_date >= cell.date);
             const booking = dayBookings[0] || null;
             const button = el('button', 'day');
             button.type = 'button';
@@ -101,14 +102,19 @@ function renderCalendar() {
                     button.style.setProperty('--booking-color-2', colors[1]);
                 }
                 for (const b of dayBookings) button.append(el('span', 'day-name', b.booker_name));
-                button.setAttribute('aria-label', `${cell.date}, booked by ${dayBookings.map(b => b.booker_name).join(' and ')}`);
+                button.setAttribute('aria-label', `${cell.date}, booket af ${dayBookings.map(b => b.booker_name).join(' og ')}`);
             } else {
-                button.setAttribute('aria-label', `${cell.date}, free`);
+                button.setAttribute('aria-label', `${cell.date}, ledig`);
+            }
+            if (dayEvents.length) {
+                for (const event of dayEvents) button.append(el('span', 'day-event', `◆ ${event.title}`));
+                button.setAttribute('aria-label', `${button.getAttribute('aria-label')}, begivenheder: ${dayEvents.map(event => event.title).join(', ')}`);
             }
             button.addEventListener('click', () => onDayClick(cell.date, dayBookings));
             calendar.append(button);
         }
     }
+    renderSpecialEvents();
 }
 
 function renderList() {
@@ -129,7 +135,7 @@ function renderList() {
         button.append(text);
         if (mine) {
             button.append(el('span', 'booking-edit', '✎'));
-            button.setAttribute('aria-label', `${booking.booker_name}, ${formatRange(booking.start_date, booking.end_date)}, edit`);
+            button.setAttribute('aria-label', `${booking.booker_name}, ${formatRange(booking.start_date, booking.end_date)}, rediger`);
             button.addEventListener('click', () => openBookingModal(booking));
         }
         item.append(button);
@@ -145,7 +151,7 @@ function renderSelectionBar() {
     if (!start) return;
     const last = end || start;
     const days = daysInRange(start, last);
-    $('selectionText').textContent = `${formatRange(start, last)} · ${days} day${days === 1 ? '' : 's'}`;
+    $('selectionText').textContent = `${formatRange(start, last)} · ${days} ${days === 1 ? 'dag' : 'dage'}`;
 }
 
 // ===== SELECTION =====
@@ -157,13 +163,13 @@ function onDayClick(date, dayBookings) {
         return;
     }
     if (date < todayIso()) {
-        if (!dayBookings.length) showToast('Past days cannot be booked.', 'info');
+        if (!dayBookings.length) showToast('Tidligere datoer kan ikke bookes.', 'info');
         return;
     }
     if (!pending) {
         if (!canStartOn(bookings, date)) {
             if (!dayBookings.length) return;
-            showToast('That day is already booked.', 'info');
+            showToast('Dagen er allerede booket.', 'info');
             return;
         }
         selection = { start: date, end: null };
@@ -172,7 +178,7 @@ function onDayClick(date, dayBookings) {
         if (range.start === range.end) {
             selection = { start: date, end: null };
         } else if (findConflict(bookings, range.start, range.end)) {
-            showToast('That range overlaps a booking.', 'error');
+            showToast('Perioden overlapper en booking.', 'error');
             selection = { start: date, end: null };
         } else {
             selection = { start: range.start, end: range.end };
@@ -204,15 +210,15 @@ function closeTopModal() {
 function openBookingModal(booking) {
     editingBooking = booking || null;
     const readOnly = !!booking && !isOwner(booking);
-    $('bookingModalTitle').textContent = !booking ? 'New booking' : readOnly ? 'Booking' : 'Edit booking';
-    $('bookingOwner').textContent = booking ? `Booked by ${booking.booker_name}` : '';
+    $('bookingModalTitle').textContent = !booking ? 'Ny booking' : readOnly ? 'Booking' : 'Rediger booking';
+    $('bookingOwner').textContent = booking ? `Booket af ${booking.booker_name}` : '';
     $('bookingOwner').hidden = !booking;
     $('bookingStart').value = booking ? booking.start_date : selection.start;
     $('bookingEnd').value = booking ? booking.end_date : (selection.end || selection.start);
     $('bookingComment').value = booking ? booking.comment : '';
     for (const id of ['bookingStart', 'bookingEnd', 'bookingComment']) $(id).disabled = readOnly;
     $('bookingSubmit').hidden = readOnly;
-    $('bookingSubmit').textContent = booking ? 'Save' : 'Book';
+    $('bookingSubmit').textContent = booking ? 'Gem' : 'Book';
     $('bookingCancelBooking').hidden = !booking || readOnly;
     setModalError('');
     $('bookingModal').classList.add('open');
@@ -240,7 +246,7 @@ async function submitBooking(event) {
     // Other people may have booked since this device last loaded.
     await loadBookings();
     if (findConflict(bookings, start, end, editingBooking && editingBooking.id)) {
-        return setModalError('Those days overlap another booking.');
+        return setModalError('Datoerne overlapper en anden booking.');
     }
 
     busy = true;
@@ -258,7 +264,7 @@ async function submitBooking(event) {
         closeBookingModal();
         selection = { start: null, end: null };
         await loadBookings();
-        showToast(wasEdit ? 'Booking updated.' : 'Booking created.', 'success');
+        showToast(wasEdit ? 'Bookingen er opdateret.' : 'Bookingen er oprettet.', 'success');
         deliverNotifications();
     } finally {
         busy = false;
@@ -268,14 +274,14 @@ async function submitBooking(event) {
 
 async function cancelBooking() {
     if (!editingBooking || busy) return;
-    if (!window.confirm(`Cancel the booking ${formatRange(editingBooking.start_date, editingBooking.end_date)}?`)) return;
+    if (!window.confirm(`Annuller bookingen ${formatRange(editingBooking.start_date, editingBooking.end_date)}?`)) return;
     busy = true;
     try {
         const { error } = await supabaseClient.from('bookings').update({ status: 'cancelled' }).eq('id', editingBooking.id);
         if (error) return setModalError(describeSaveError(error));
         closeBookingModal();
         await loadBookings();
-        showToast('Booking cancelled.', 'success');
+        showToast('Bookingen er annulleret.', 'success');
         deliverNotifications();
     } finally {
         busy = false;
@@ -341,7 +347,7 @@ function bindUi() {
 
     // Pick up bookings made by others while the app was in the background.
     document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible' && currentUser) { loadBookings(); loadIdeas(); }
+        if (document.visibilityState === 'visible' && currentUser) { loadBookings(); loadIdeas(); loadInitiatives(); loadPosts(); loadDoodles(); loadSpecialEvents(); }
     });
 }
 
@@ -371,20 +377,20 @@ async function submitNewPassword(event) {
     const password = $('newPassword').value;
     const message = text => { $('passwordMessage').textContent = text; };
     message('');
-    if (password.length < 8) return message('Use at least 8 characters.');
-    if (password !== $('confirmPassword').value) return message('The two passwords do not match.');
+    if (password.length < 8) return message('Brug mindst 8 tegn.');
+    if (password !== $('confirmPassword').value) return message('Adgangskoderne er ikke ens.');
     const button = $('passwordButton');
     button.disabled = true;
     const { error } = await supabaseClient.auth.updateUser({ password });
     button.disabled = false;
-    if (error) return message(error.message || 'Could not save the password.');
+    if (error) return message(error.message || 'Adgangskoden kunne ikke gemmes.');
     $('newPassword').value = '';
     $('confirmPassword').value = '';
     passwordSetupPending = false;
     showAuthForm('login');
     const { data } = await supabaseClient.auth.getSession();
     await applyAuthSession(data.session);
-    showToast('Password saved. Welcome!', 'success');
+    showToast('Adgangskoden er gemt. Velkommen!', 'success');
 }
 
 async function cancelPasswordSetup() {
@@ -397,7 +403,7 @@ async function cancelPasswordSetup() {
 
 async function sendPasswordLink() {
     const email = $('loginEmail').value.trim();
-    if (!email) return setAuthMessage('Enter your email above first.');
+    if (!email) return setAuthMessage('Indtast først din e-mail ovenfor.');
     const button = $('forgotButton');
     button.disabled = true;
     setAuthMessage('');
@@ -406,12 +412,12 @@ async function sendPasswordLink() {
             redirectTo: window.location.origin + window.location.pathname,
         });
         if (error) {
-            if (error.status === 429) return setAuthMessage('Too many requests. Please wait before trying again.');
-            return setAuthMessage('Could not request a password-reset email. Try again or contact an administrator.');
+            if (error.status === 429) return setAuthMessage('For mange anmodninger. Vent lidt og prøv igen.');
+            return setAuthMessage('E-mailen til nulstilling kunne ikke bestilles. Prøv igen eller kontakt en administrator.');
         }
-        setAuthMessage('If that email has an eligible account, a password-reset email may arrive shortly.', true);
+        setAuthMessage('Hvis e-mailadressen har en konto, kan du snart modtage en e-mail til nulstilling.', true);
     } catch (error) {
-        setAuthMessage('Could not request a password-reset email. Check your connection and try again.');
+        setAuthMessage('E-mailen til nulstilling kunne ikke bestilles. Kontroller forbindelsen og prøv igen.');
     } finally {
         button.disabled = false;
     }
@@ -431,30 +437,34 @@ async function applyAuthSession(session) {
         selection = { start: null, end: null };
         closeBookingModal();
         resetProjects();
+        resetCommunity();
+        resetDoodlesEvents();
         return;
     }
     $('signedInName').textContent = bookerNameFromUser(user);
     $('adminBadge').hidden = !isAdminUser(user);
+    $('newEventBtn').hidden = !isAdminUser(user);
+    $('newDoodleBtn').hidden = !isAdminUser(user);
     document.body.classList.add('is-authenticated');
     switchTab('calendar');
     goToToday();
-    await Promise.all([loadBookings(), loadIdeas()]);
+    await Promise.all([loadBookings(), loadIdeas(), loadInitiatives(), loadPosts(), loadDoodles(), loadSpecialEvents()]);
 }
 
 async function initializeSupabaseAuth() {
     const config = window.SUPABASE_CONFIG;
     if (!config || !config.url || !config.anonKey) {
-        setAuthMessage('Set the Supabase project URL and public anon key in supabase-config.js.');
+        setAuthMessage('Angiv Supabase-projektets URL og offentlige nøgle i supabase-config.js.');
         return;
     }
     if (!window.supabase || !window.supabase.createClient) {
-        setAuthMessage('Could not load the Supabase client. Check the network and reload.');
+        setAuthMessage('Supabase kunne ikke indlæses. Kontroller forbindelsen og genindlæs siden.');
         return;
     }
     const link = readAuthLink();
     passwordSetupPending = link.type === 'invite' || link.type === 'recovery';
     if (link.error) {
-        setAuthMessage(link.error.replace(/\+/g, ' ') + ' Use "Forgot password?" to request a reset link.');
+        setAuthMessage('Linket er ugyldigt eller udløbet. Brug "Glemt adgangskode?" for at få et nyt.');
         window.history.replaceState(null, '', window.location.pathname + window.location.search);
     }
     supabaseClient = window.supabase.createClient(config.url.trim(), config.anonKey.trim());
@@ -467,28 +477,28 @@ async function initializeSupabaseAuth() {
         event.preventDefault();
         const button = $('loginButton');
         button.disabled = true;
-        button.textContent = 'Signing in…';
+        button.textContent = 'Logger ind…';
         setAuthMessage('');
         const { data, error } = await supabaseClient.auth.signInWithPassword({
             email: $('loginEmail').value.trim(),
             password: $('loginPassword').value,
         });
         button.disabled = false;
-        button.textContent = 'Sign in';
-        if (error) return setAuthMessage(error.message || 'Unable to sign in.');
+        button.textContent = 'Log ind';
+        if (error) return setAuthMessage('Kunne ikke logge ind. Kontroller dine oplysninger og prøv igen.');
         $('loginPassword').value = '';
         await applyAuthSession(data.session);
     });
 
     $('signOutButton').addEventListener('click', async () => {
         const { error } = await supabaseClient.auth.signOut();
-        if (error) showToast('Could not sign out: ' + error.message, 'error');
+        if (error) showToast('Kunne ikke logge ud: ' + error.message, 'error');
     });
 
     supabaseClient.auth.onAuthStateChange((event, session) => {
         if (event === 'PASSWORD_RECOVERY') passwordSetupPending = true;
         // Deferred: awaiting supabase calls inside this callback can deadlock the auth client.
-        setTimeout(() => applyAuthSession(session).catch(error => showToast('Authentication error: ' + error.message, 'error')), 0);
+        setTimeout(() => applyAuthSession(session).catch(error => showToast('Loginfejl: ' + error.message, 'error')), 0);
     });
     const { data } = await supabaseClient.auth.getSession();
     if (!data.session) passwordSetupPending = false;

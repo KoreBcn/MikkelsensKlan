@@ -1,0 +1,589 @@
+'use strict';
+
+let initiatives = [];
+let initiativeVotes = [];
+let initiativeComments = [];
+let initiativeView = 'voting';
+let activeInitiativeId = null;
+let editingInitiativeId = null;
+let initiativeTimer = null;
+let posts = [];
+let postComments = [];
+let postYear;
+let postMonth;
+let postDay = null;
+let activePostId = null;
+let editingPostId = null;
+let communityBusy = false;
+
+const canManageCommunity = item => item.user_id === currentUser.id || isAdminUser(currentUser);
+const initiativeStatus = { voting: 'Afstemning', approved: 'Godkendt', dismissed: 'Afvist' };
+
+function createCommunityPhotoControls(prefix) {
+    const group = photoGroup(prefix);
+    const wrapper = el('div', 'photo-attachment');
+    const button = $('attachPhotoBtn').cloneNode(true);
+    button.id = group.button;
+    button.addEventListener('click', () => openPhotoPicker(prefix));
+    const count = el('span', 'photo-count');
+    count.id = group.count;
+    count.hidden = true;
+    count.setAttribute('aria-hidden', 'true');
+    const status = el('span', 'sr-only');
+    status.id = group.selection;
+    status.setAttribute('role', 'status');
+    status.setAttribute('aria-live', 'polite');
+    wrapper.append(button, count, status);
+    for (const [id, accept, capture] of [
+        [group.photos, 'image/jpeg,image/png,image/webp,image/gif', false],
+        [group.camera, 'image/*', true],
+    ]) {
+        const input = el('input', 'sr-only');
+        input.id = id;
+        input.type = 'file';
+        input.accept = accept;
+        input.tabIndex = -1;
+        input.setAttribute('aria-hidden', 'true');
+        if (capture) input.setAttribute('capture', 'environment');
+        else input.multiple = true;
+        input.addEventListener('change', () => updatePhotoSelection(prefix));
+        wrapper.append(input);
+    }
+    $(`${prefix}PhotoSlot`).append(wrapper);
+}
+
+function selectedCommunityPhotos(prefix) {
+    const group = photoGroup(prefix);
+    return [...$(group.photos).files, ...$(group.camera).files];
+}
+
+function validateCommunityPhotos(files) {
+    return files.every(file => Object.hasOwn(photoTypes, file.type) && file.size > 0 && file.size <= photoLimit);
+}
+
+async function uploadCommunityPhotos(folder, files) {
+    let failed = 0;
+    for (const file of files) {
+        try {
+            const random = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
+            const { error } = await supabaseClient.storage.from('community-photos')
+                .upload(`${folder}/${random}.${photoTypes[file.type]}`, file, { contentType: file.type });
+            if (error) failed++;
+        } catch (error) {
+            failed++;
+        }
+    }
+    if (failed) showToast(`${failed} billeder kunne ikke uploades. Teksten er gemt.`, 'error');
+}
+
+async function communityPhotoPaths(folder) {
+    const paths = [];
+    for (let offset = 0; ; offset += 100) {
+        const { data, error } = await supabaseClient.storage.from('community-photos')
+            .list(folder, { limit: 100, offset, sortBy: { column: 'name', order: 'asc' } });
+        if (error) throw new Error(error.message);
+        paths.push(...data.filter(file => file.id).map(file => `${folder}/${file.name}`));
+        if (data.length < 100) return paths;
+    }
+}
+
+async function removeCommunityPhotos(folders) {
+    const paths = (await Promise.all(folders.map(communityPhotoPaths))).flat();
+    for (let offset = 0; offset < paths.length; offset += 100) {
+        const batch = paths.slice(offset, offset + 100);
+        const { data, error } = await supabaseClient.storage.from('community-photos').remove(batch);
+        if (error) throw new Error(error.message);
+        if (!data || data.length !== batch.length) throw new Error('Ikke alle billeder kunne slettes.');
+    }
+}
+
+async function renderCommunityPhotos(folder, container) {
+    try {
+        const paths = await communityPhotoPaths(folder);
+        if (!paths.length || !container.isConnected) return;
+        const { data, error } = await supabaseClient.storage.from('community-photos').createSignedUrls(paths, 3600);
+        if (error) throw new Error(error.message);
+        if (!container.isConnected) return;
+        for (const photo of data) {
+            if (photo.error || !photo.signedUrl) {
+                container.append(el('span', 'form-error', 'Billedet kunne ikke hentes.'));
+                continue;
+            }
+            const link = el('a', 'comment-photo');
+            link.href = photo.signedUrl;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            const image = el('img');
+            image.src = photo.signedUrl;
+            image.alt = 'Vedhæftet billede';
+            image.loading = 'lazy';
+            image.referrerPolicy = 'no-referrer';
+            image.addEventListener('error', () => link.replaceWith(el('span', 'form-error', 'Billedet kunne ikke hentes.')));
+            link.append(image);
+            container.append(link);
+        }
+    } catch (error) {
+        if (container.isConnected) container.append(el('span', 'form-error', `Billeder kunne ikke hentes: ${error.message}`));
+    }
+}
+
+function openCommunityModal(id) {
+    $(id).classList.add('open');
+    syncModalLock();
+}
+
+function closeCommunityModal(id) {
+    $(id).classList.remove('open');
+    syncModalLock();
+}
+
+function resetCommunity() {
+    clearTimeout(initiativeTimer);
+    initiatives = [];
+    initiativeVotes = [];
+    initiativeComments = [];
+    posts = [];
+    postComments = [];
+    postYear = undefined;
+    postMonth = undefined;
+    postDay = null;
+    initiativeView = 'voting';
+    $('initiativeVotingTab').classList.add('active');
+    $('initiativeClosedTab').classList.remove('active');
+    activeInitiativeId = null;
+    activePostId = null;
+    for (const id of ['initiativeModal', 'initiativeFormModal', 'postModal', 'postFormModal']) $(id).classList.remove('open');
+    for (const prefix of ['initiativeComment', 'postComment', 'postForm']) clearPhotoSelection(prefix);
+    syncModalLock();
+}
+
+async function loadInitiatives() {
+    const [result, votes, comments] = await Promise.all([
+        supabaseClient.from('initiative_results').select('*').order('insert_time', { ascending: false }),
+        supabaseClient.from('initiative_votes').select('initiative_id, user_id, choice'),
+        supabaseClient.from('initiative_comments').select('*').order('insert_time', { ascending: true }),
+    ]);
+    const error = result.error || votes.error || comments.error;
+    if (error) return showToast(`Initiativer kunne ikke hentes: ${error.message}`, 'error');
+    initiatives = result.data;
+    initiativeVotes = votes.data;
+    initiativeComments = comments.data;
+    renderInitiatives();
+    if (activeInitiativeId) {
+        if (initiatives.some(item => item.id === activeInitiativeId)) renderInitiativeDetails();
+        else closeInitiativeDetails();
+    }
+    clearTimeout(initiativeTimer);
+    const waits = initiatives.filter(item => item.result === 'voting')
+        .map(item => Date.parse(item.deadline) - Date.parse(item.server_time) + 1000);
+    if (waits.length) initiativeTimer = setTimeout(() => {
+        if (currentUser) loadInitiatives();
+    }, Math.min(Math.max(1000, Math.min(...waits)), 2147483647));
+}
+
+function setInitiativeView(view) {
+    initiativeView = view;
+    $('initiativeVotingTab').classList.toggle('active', view === 'voting');
+    $('initiativeClosedTab').classList.toggle('active', view === 'closed');
+    renderInitiatives();
+}
+
+function renderInitiatives() {
+    const list = $('initiativeList');
+    list.replaceChildren();
+    const visible = initiatives.filter(item => (item.result === 'voting') === (initiativeView === 'voting'));
+    $('initiativeEmpty').hidden = visible.length > 0;
+    for (const item of visible) {
+        const li = el('li', 'idea-item');
+        const card = el('button', 'idea-card');
+        card.type = 'button';
+        const text = el('span', 'idea-text');
+        text.append(el('strong', 'idea-name', item.title),
+            el('span', 'idea-author', `af ${item.author_name} · ${initiativeStatus[item.result]}`),
+            el('span', 'idea-author', `Frist: ${danishDateTime(item.deadline)}`));
+        card.append(text);
+        card.addEventListener('click', () => openInitiativeDetails(item.id));
+        li.append(card, initiativeVoteButton(item, 1), initiativeVoteButton(item, -1));
+        list.append(li);
+    }
+}
+
+function initiativeVoteButton(item, choice) {
+    const positive = choice === 1;
+    const count = positive ? item.positive_votes : item.negative_votes;
+    const voted = initiativeVotes.some(vote => vote.initiative_id === item.id && vote.user_id === currentUser.id && vote.choice === choice);
+    const button = el('button', `vote-btn initiative-vote-btn ${positive ? 'initiative-positive' : 'initiative-negative'}`);
+    button.type = 'button';
+    button.classList.toggle('voted', voted);
+    button.setAttribute('aria-pressed', String(voted));
+    button.setAttribute('aria-label', `${positive ? 'Stem for' : 'Stem imod'} ${item.title}, ${count} stemmer`);
+    button.title = item.result === 'voting' ? (positive ? 'Stem for' : 'Stem imod') : 'Afstemningen er afsluttet';
+    button.disabled = item.result !== 'voting';
+    button.append(el('span', 'vote-arrow', positive ? '▲' : '▼'), el('span', 'vote-count', String(count)));
+    button.addEventListener('click', () => voteInitiative(choice, item.id));
+    return button;
+}
+
+function openInitiativeDetails(id) {
+    activeInitiativeId = id;
+    $('initiativeCommentBody').value = '';
+    clearPhotoSelection('initiativeComment');
+    renderInitiativeDetails();
+    openCommunityModal('initiativeModal');
+}
+
+function closeInitiativeDetails() {
+    activeInitiativeId = null;
+    closeCommunityModal('initiativeModal');
+}
+
+function renderCommunityComments(listId, comments, category, parentId, deleteHandler) {
+    const list = $(listId);
+    list.replaceChildren();
+    if (!comments.length) list.append(el('li', 'empty-note', 'Ingen kommentarer endnu.'));
+    for (const comment of comments) {
+        const item = el('li', 'comment');
+        const head = el('div', 'comment-head');
+        head.append(el('strong', '', comment.author_name), el('time', 'comment-time', danishDateTime(comment.insert_time)));
+        if (isAdminUser(currentUser)) {
+            const button = el('button', 'comment-remove', '✕');
+            button.type = 'button';
+            button.setAttribute('aria-label', 'Slet kommentar');
+            button.addEventListener('click', () => deleteHandler(comment));
+            head.append(button);
+        }
+        const photos = el('div', 'comment-photos');
+        item.append(head, el('p', 'comment-body', comment.body), photos);
+        list.append(item);
+        renderCommunityPhotos(`${category}/${parentId}/${comment.id}`, photos);
+    }
+}
+
+function renderInitiativeDetails() {
+    const item = initiatives.find(row => row.id === activeInitiativeId);
+    if (!item) return;
+    $('initiativeTitle').textContent = item.title;
+    $('initiativeMeta').textContent = `af ${item.author_name} · ${initiativeStatus[item.result]} · Frist: ${danishDateTime(item.deadline)}`;
+    $('initiativeDescription').textContent = item.comments;
+    $('initiativeResult').textContent = `For: ${item.positive_votes} · Imod: ${item.negative_votes}`;
+    $('initiativeVoteActions').hidden = item.result !== 'voting';
+    const ownVote = initiativeVotes.find(vote => vote.initiative_id === item.id && vote.user_id === currentUser.id);
+    for (const [id, choice] of [['initiativeYes', 1], ['initiativeNo', -1]]) {
+        $(id).classList.toggle('voted', !!ownVote && ownVote.choice === choice);
+        $(id).setAttribute('aria-pressed', String(!!ownVote && ownVote.choice === choice));
+    }
+    $('initiativeEdit').hidden = !canManageCommunity(item);
+    $('initiativeDelete').hidden = !canManageCommunity(item);
+    renderCommunityComments('initiativeComments', initiativeComments.filter(comment => comment.initiative_id === item.id),
+        'initiatives', item.id, deleteInitiativeComment);
+}
+
+async function voteInitiative(choice, initiativeId = activeInitiativeId) {
+    const item = initiatives.find(row => row.id === initiativeId);
+    if (!item || item.result !== 'voting' || communityBusy) return;
+    communityBusy = true;
+    try {
+        const existing = initiativeVotes.find(vote => vote.initiative_id === item.id && vote.user_id === currentUser.id);
+        const query = supabaseClient.from('initiative_votes');
+        const result = existing
+            ? await query.update({ choice }).eq('initiative_id', item.id).eq('user_id', currentUser.id).select('choice').single()
+            : await query.insert({ initiative_id: item.id, choice }).select('choice').single();
+        if (result.error) showToast(`Stemmen kunne ikke gemmes: ${result.error.message}`, 'error');
+        await loadInitiatives();
+    } finally {
+        communityBusy = false;
+    }
+}
+
+function openInitiativeForm(item) {
+    editingInitiativeId = item ? item.id : null;
+    $('initiativeFormTitle').textContent = item ? 'Rediger initiativ' : 'Nyt initiativ';
+    $('initiativeName').value = item ? item.title : '';
+    $('initiativeText').value = item ? item.comments : '';
+    $('initiativeDeadline').value = item ? copenhagenInput(item.deadline) : '';
+    $('initiativeFormError').textContent = '';
+    openCommunityModal('initiativeFormModal');
+    $('initiativeName').focus();
+}
+
+async function submitInitiative(event) {
+    event.preventDefault();
+    if (communityBusy) return;
+    const parsed = parseIdeaForm({
+        title: $('initiativeName').value, comments: $('initiativeText').value,
+    });
+    const previous = initiatives.find(item => item.id === editingInitiativeId);
+    const deadline = previous && copenhagenInput(previous.deadline) === $('initiativeDeadline').value
+        ? previous.deadline : copenhagenInstant($('initiativeDeadline').value);
+    if (parsed.error || !deadline) {
+        $('initiativeFormError').textContent = parsed.error || 'Vælg en gyldig frist i dansk tid. Tidspunktet findes ikke ved skift til sommertid.';
+        return;
+    }
+    const { title, comments } = parsed.value;
+    const values = { title, comments };
+    communityBusy = true;
+    try {
+        const result = editingInitiativeId
+            ? await supabaseClient.from('initiatives').update({ ...values, deadline }).eq('id', editingInitiativeId).select('id').single()
+            : await supabaseClient.from('initiatives').insert({ ...values, deadline, author_name: bookerNameFromUser(currentUser) }).select('id').single();
+        if (result.error) {
+            $('initiativeFormError').textContent = `Kunne ikke gemme initiativet: ${result.error.message}`;
+            return;
+        }
+        closeCommunityModal('initiativeFormModal');
+        await loadInitiatives();
+    } finally {
+        communityBusy = false;
+    }
+}
+
+async function submitCommunityComment(event, type) {
+    event.preventDefault();
+    if (communityBusy) return;
+    const initiative = type === 'initiative';
+    const id = initiative ? activeInitiativeId : activePostId;
+    const prefix = initiative ? 'initiativeComment' : 'postComment';
+    const body = $(`${prefix}Body`).value.trim();
+    const files = selectedCommunityPhotos(prefix);
+    if (!id || !body) return showToast('Skriv en kommentar først.', 'error');
+    if (!validateCommunityPhotos(files)) return showToast('Brug JPEG, PNG, WebP eller GIF på højst 10 MB pr. billede.', 'error');
+    communityBusy = true;
+    const button = event.currentTarget.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+        const table = initiative ? 'initiative_comments' : 'post_comments';
+        const parent = initiative ? { initiative_id: id } : { post_id: id };
+        const { data, error } = await supabaseClient.from(table)
+            .insert({ ...parent, author_name: bookerNameFromUser(currentUser), body }).select('id').single();
+        if (error) return showToast(`Kommentaren kunne ikke gemmes: ${error.message}`, 'error');
+        $(`${prefix}Body`).value = '';
+        clearPhotoSelection(prefix);
+        await uploadCommunityPhotos(`${initiative ? 'initiatives' : 'posts'}/${id}/${data.id}`, files);
+        if (initiative) await loadInitiatives();
+        else await loadPosts();
+    } finally {
+        button.disabled = false;
+        communityBusy = false;
+    }
+}
+
+async function deleteCommunityComment(comment, type) {
+    if (!isAdminUser(currentUser) || communityBusy || !window.confirm('Slet kommentaren og dens billeder?')) return;
+    communityBusy = true;
+    try {
+        const parent = type === 'initiative' ? comment.initiative_id : comment.post_id;
+        const category = type === 'initiative' ? 'initiatives' : 'posts';
+        await removeCommunityPhotos([`${category}/${parent}/${comment.id}`]);
+        const { error } = await supabaseClient.from(type === 'initiative' ? 'initiative_comments' : 'post_comments').delete().eq('id', comment.id);
+        if (error) throw new Error(error.message);
+        if (type === 'initiative') await loadInitiatives();
+        else await loadPosts();
+    } catch (error) {
+        showToast(`Kommentaren eller billederne kunne ikke slettes: ${error.message}`, 'error');
+    } finally {
+        communityBusy = false;
+    }
+}
+
+const deleteInitiativeComment = comment => deleteCommunityComment(comment, 'initiative');
+const deletePostComment = comment => deleteCommunityComment(comment, 'post');
+
+async function deleteInitiative() {
+    const item = initiatives.find(row => row.id === activeInitiativeId);
+    if (!item || !canManageCommunity(item) || communityBusy || !window.confirm('Slet initiativet, dets stemmer og kommentarer?')) return;
+    communityBusy = true;
+    try {
+        await removeCommunityPhotos(initiativeComments.filter(c => c.initiative_id === item.id).map(c => `initiatives/${item.id}/${c.id}`));
+        const { error } = await supabaseClient.from('initiatives').delete().eq('id', item.id);
+        if (error) throw new Error(error.message);
+        closeInitiativeDetails();
+        await loadInitiatives();
+    } catch (error) {
+        showToast(`Initiativet kunne ikke slettes: ${error.message}`, 'error');
+    } finally {
+        communityBusy = false;
+    }
+}
+
+async function loadPosts() {
+    const [postResult, commentResult] = await Promise.all([
+        supabaseClient.from('posts').select('*').order('insert_time', { ascending: false }),
+        supabaseClient.from('post_comments').select('*').order('insert_time', { ascending: true }),
+    ]);
+    const error = postResult.error || commentResult.error;
+    if (error) return showToast(`Opslag kunne ikke hentes: ${error.message}`, 'error');
+    posts = postResult.data;
+    postComments = commentResult.data;
+    renderPosts();
+    if (activePostId) {
+        if (posts.some(post => post.id === activePostId)) renderPostDetails();
+        else closePostDetails();
+    }
+}
+
+function renderPosts() {
+    if (postYear === undefined) {
+        const [year, month] = copenhagenDate(Date.now()).split('-').map(Number);
+        postYear = year;
+        postMonth = month - 1;
+    }
+    const monthKey = `${postYear}-${String(postMonth + 1).padStart(2, '0')}`;
+    const title = new Intl.DateTimeFormat('da-DK', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+        .format(new Date(Date.UTC(postYear, postMonth, 1)));
+    $('postsMonthTitle').textContent = title;
+    $('postsHeading').textContent = postDay ? `${postDay.slice(8)}. ${title}` : title;
+    $('postsShowMonth').hidden = !postDay;
+    const monthPosts = posts.filter(post => copenhagenDate(post.insert_time).startsWith(monthKey));
+    const visible = monthPosts.filter(post => !postDay || copenhagenDate(post.insert_time) === postDay);
+    $('postsEmpty').hidden = visible.length > 0;
+    const list = $('postsList');
+    list.replaceChildren();
+    for (const post of visible) {
+        const card = el('article', 'post-card');
+        card.append(el('strong', '', post.author_name),
+            el('p', 'booking-owner', danishDateTime(post.insert_time)),
+            el('p', 'post-card-body', post.body));
+        const photos = el('div', 'comment-photos');
+        card.append(photos);
+        renderCommunityPhotos(`posts/${post.id}/${post.id}`, photos);
+        const button = el('button', 'today-btn', `Se opslag og svar (${postComments.filter(c => c.post_id === post.id).length})`);
+        button.type = 'button';
+        button.addEventListener('click', () => openPostDetails(post.id));
+        card.append(button);
+        list.append(card);
+    }
+    const calendar = $('postsCalendar');
+    calendar.replaceChildren();
+    for (const day of ['M', 'T', 'O', 'T', 'F', 'L', 'S']) calendar.append(el('span', 'posts-calendar-weekday', day));
+    const offset = (new Date(Date.UTC(postYear, postMonth, 1)).getUTCDay() + 6) % 7;
+    for (let i = 0; i < offset; i++) calendar.append(el('span'));
+    const count = new Date(Date.UTC(postYear, postMonth + 1, 0)).getUTCDate();
+    const daysWithPosts = new Set(monthPosts.map(post => copenhagenDate(post.insert_time)));
+    for (let day = 1; day <= count; day++) {
+        const date = `${monthKey}-${String(day).padStart(2, '0')}`;
+        const button = el('button', 'posts-calendar-day', String(day));
+        button.type = 'button';
+        button.classList.toggle('has-posts', daysWithPosts.has(date));
+        button.classList.toggle('selected', postDay === date);
+        button.setAttribute('aria-label', `${day}. ${title}${daysWithPosts.has(date) ? ', har opslag' : ''}`);
+        button.setAttribute('aria-pressed', String(postDay === date));
+        button.addEventListener('click', () => { postDay = date; renderPosts(); });
+        calendar.append(button);
+    }
+}
+
+function shiftPostMonth(delta) {
+    const date = new Date(Date.UTC(postYear, postMonth + delta, 1));
+    postYear = date.getUTCFullYear();
+    postMonth = date.getUTCMonth();
+    postDay = null;
+    renderPosts();
+}
+
+function openPostDetails(id) {
+    activePostId = id;
+    $('postCommentBody').value = '';
+    clearPhotoSelection('postComment');
+    renderPostDetails();
+    openCommunityModal('postModal');
+}
+
+function closePostDetails() {
+    activePostId = null;
+    closeCommunityModal('postModal');
+}
+
+function renderPostDetails() {
+    const post = posts.find(row => row.id === activePostId);
+    if (!post) return;
+    $('postMeta').textContent = `${post.author_name} · ${danishDateTime(post.insert_time)}`;
+    $('postBody').textContent = post.body;
+    $('postEdit').hidden = !canManageCommunity(post);
+    $('postDelete').hidden = !canManageCommunity(post);
+    $('postPhotos').replaceChildren();
+    renderCommunityPhotos(`posts/${post.id}/${post.id}`, $('postPhotos'));
+    renderCommunityComments('postComments', postComments.filter(comment => comment.post_id === post.id),
+        'posts', post.id, deletePostComment);
+}
+
+function openPostForm(post) {
+    editingPostId = post ? post.id : null;
+    $('postFormTitle').textContent = post ? 'Rediger opslag' : 'Nyt opslag';
+    $('postFormBody').value = post ? post.body : '';
+    $('postFormError').textContent = '';
+    clearPhotoSelection('postForm');
+    openCommunityModal('postFormModal');
+    $('postFormBody').focus();
+}
+
+async function submitPost(event) {
+    event.preventDefault();
+    if (communityBusy) return;
+    const body = $('postFormBody').value.trim();
+    const files = selectedCommunityPhotos('postForm');
+    if (!body) return $('postFormError').textContent = 'Skriv et opslag først.';
+    if (!validateCommunityPhotos(files)) return $('postFormError').textContent = 'Brug JPEG, PNG, WebP eller GIF på højst 10 MB pr. billede.';
+    communityBusy = true;
+    try {
+        const result = editingPostId
+            ? await supabaseClient.from('posts').update({ body }).eq('id', editingPostId).select('id').single()
+            : await supabaseClient.from('posts').insert({ body, author_name: bookerNameFromUser(currentUser) }).select('id').single();
+        if (result.error) {
+            $('postFormError').textContent = `Opslaget kunne ikke gemmes: ${result.error.message}`;
+            return;
+        }
+        closeCommunityModal('postFormModal');
+        clearPhotoSelection('postForm');
+        await uploadCommunityPhotos(`posts/${result.data.id}/${result.data.id}`, files);
+        await loadPosts();
+    } finally {
+        communityBusy = false;
+    }
+}
+
+async function deletePost() {
+    const post = posts.find(row => row.id === activePostId);
+    if (!post || !canManageCommunity(post) || communityBusy || !window.confirm('Slet opslaget, dets svar og billeder?')) return;
+    communityBusy = true;
+    try {
+        await removeCommunityPhotos([`posts/${post.id}/${post.id}`,
+            ...postComments.filter(c => c.post_id === post.id).map(c => `posts/${post.id}/${c.id}`)]);
+        const { error } = await supabaseClient.from('posts').delete().eq('id', post.id);
+        if (error) throw new Error(error.message);
+        closePostDetails();
+        await loadPosts();
+    } catch (error) {
+        showToast(`Opslaget kunne ikke slettes: ${error.message}`, 'error');
+    } finally {
+        communityBusy = false;
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    for (const prefix of ['initiativeComment', 'postComment', 'postForm']) createCommunityPhotoControls(prefix);
+    $('initiativeVotingTab').addEventListener('click', () => setInitiativeView('voting'));
+    $('initiativeClosedTab').addEventListener('click', () => setInitiativeView('closed'));
+    $('newInitiativeBtn').addEventListener('click', () => openInitiativeForm(null));
+    $('initiativeEdit').addEventListener('click', () => openInitiativeForm(initiatives.find(item => item.id === activeInitiativeId)));
+    $('initiativeDelete').addEventListener('click', deleteInitiative);
+    $('initiativeYes').addEventListener('click', () => voteInitiative(1));
+    $('initiativeNo').addEventListener('click', () => voteInitiative(-1));
+    $('initiativeForm').addEventListener('submit', submitInitiative);
+    $('initiativeCommentForm').addEventListener('submit', event => submitCommunityComment(event, 'initiative'));
+    $('initiativeClose').addEventListener('click', closeInitiativeDetails);
+    $('initiativeFormClose').addEventListener('click', () => closeCommunityModal('initiativeFormModal'));
+    $('newPostBtn').addEventListener('click', () => openPostForm(null));
+    $('postEdit').addEventListener('click', () => openPostForm(posts.find(item => item.id === activePostId)));
+    $('postDelete').addEventListener('click', deletePost);
+    $('postForm').addEventListener('submit', submitPost);
+    $('postCommentForm').addEventListener('submit', event => submitCommunityComment(event, 'post'));
+    $('postClose').addEventListener('click', closePostDetails);
+    $('postFormClose').addEventListener('click', () => closeCommunityModal('postFormModal'));
+    $('postsPrevMonth').addEventListener('click', () => shiftPostMonth(-1));
+    $('postsNextMonth').addEventListener('click', () => shiftPostMonth(1));
+    $('postsShowMonth').addEventListener('click', () => { postDay = null; renderPosts(); });
+    for (const [id, close] of [
+        ['initiativeModal', closeInitiativeDetails], ['initiativeFormModal', () => closeCommunityModal('initiativeFormModal')],
+        ['postModal', closePostDetails], ['postFormModal', () => closeCommunityModal('postFormModal')],
+    ]) $(id).addEventListener('click', event => { if (event.target === $(id)) close(); });
+});
