@@ -110,3 +110,46 @@ test('initiative forms save only the title, description and deadline', async () 
     await vm.runInContext('submitInitiative({ preventDefault() {} })', context);
     assert.deepEqual(Object.keys(calls[1].values).sort(), ['comments', 'deadline', 'title']);
 });
+
+test('posts show comments inline, retain collapsed state, and offer owner icon actions', () => {
+    const { context } = setup();
+    const node = (tag, className = '', text = '') => ({
+        tag, className, text, children: [], attributes: {}, hidden: false,
+        classList: { toggle() {} },
+        setAttribute(name, value) { this.attributes[name] = value; },
+        addEventListener(_name, listener) { this.click = listener; },
+        append(...children) { this.children.push(...children); },
+        replaceChildren() { this.children = []; },
+    });
+    const elements = Object.fromEntries(['postsMonthTitle', 'postsHeading', 'postsShowMonth', 'postsEmpty', 'postsList', 'postsCalendar'].map(id => [id, node('div')]));
+    context.$ = id => elements[id];
+    context.el = node;
+    context.iconButton = (icon, label) => { const button = node('button', icon); button.setAttribute('aria-label', label); return button; };
+    context.isAdminUser = () => false;
+    context.copenhagenDate = value => String(value).slice(0, 10);
+    context.danishDateTime = value => value;
+    context.formatDisplayDate = value => value.replace(/-/g, '');
+    vm.runInContext(`
+        renderCommunityPhotos = async () => {};
+        postYear = 2030; postMonth = 6;
+        posts = [{id:'p', user_id:'me', author_name:'Anna', body:'Hej', insert_time:'2030-07-02T10:00:00Z'}];
+        postComments = [{id:'c', post_id:'p', author_name:'Bo', body:'Svar', insert_time:'2030-07-02T11:00:00Z'}];
+        renderPosts();
+    `, context);
+    let card = elements.postsList.children[0];
+    let actions = card.children[3];
+    let comments = card.children[4];
+    assert.equal(comments.hidden, false);
+    assert.equal(comments.children[0].children[1].text, 'Svar');
+    assert.equal(actions.children[1].attributes['aria-label'], 'Rediger opslag');
+    assert.equal(actions.children[2].attributes['aria-label'], 'Slet opslag');
+    actions.children[3].click();
+    assert.equal(comments.hidden, true);
+    assert.equal(actions.children[3].attributes['aria-expanded'], 'false');
+    vm.runInContext('renderPosts()', context);
+    card = elements.postsList.children[0];
+    assert.equal(card.children[4].hidden, true);
+    vm.runInContext("currentUser.id = 'other'; renderPosts()", context);
+    actions = elements.postsList.children[0].children[3];
+    assert.equal(actions.children.length, 2);
+});

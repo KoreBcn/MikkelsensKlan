@@ -21,6 +21,7 @@ function setup() {
         eventDescription: { value: '' },
         eventStart: { value: '20300702' },
         eventEnd: { value: '20300703' },
+        eventAllowOverlap: { checked: false },
         eventError: { textContent: '' },
         eventSave: { disabled: false },
     };
@@ -197,4 +198,5 @@ test('only admins create events; an event is saved separately from bookings', as
     assert.equal(calls.length, 1);
     assert.equal(calls[0].table, 'special_events');
     assert.equal(calls[0].values.start_date, '2030-07-02');
+    assert.equal(calls[0].values.allow_booking_overlap, false);
 });

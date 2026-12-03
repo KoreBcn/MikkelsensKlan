@@ -3,7 +3,7 @@
 The following sections apply only to their named project. The current user request
 takes precedence over this guidance.
 
-## MikkelsensKlan design and product practices
+## Sleipnersvej design and product practices
 
 The layout mirrors HomeFin: dark sticky header with logo, tab switcher (burger on mobile) and an icon-only sign-out button.
 

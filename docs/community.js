@@ -12,6 +12,7 @@ let postComments = [];
 let postYear;
 let postMonth;
 let postDay = null;
+let collapsedPostComments = new Set();
 let activePostId = null;
 let editingPostId = null;
 let communityBusy = false;
@@ -147,6 +148,7 @@ function resetCommunity() {
     postYear = undefined;
     postMonth = undefined;
     postDay = null;
+    collapsedPostComments.clear();
     initiativeView = 'voting';
     $('initiativeVotingTab').classList.add('active');
     $('initiativeClosedTab').classList.remove('active');
@@ -237,8 +239,8 @@ function closeInitiativeDetails() {
     closeCommunityModal('initiativeModal');
 }
 
-function renderCommunityComments(listId, comments, category, parentId, deleteHandler) {
-    const list = $(listId);
+function renderCommunityComments(listOrId, comments, category, parentId, deleteHandler) {
+    const list = typeof listOrId === 'string' ? $(listOrId) : listOrId;
     list.replaceChildren();
     if (!comments.length) list.append(el('li', 'empty-note', 'Ingen kommentarer endnu.'));
     for (const comment of comments) {
@@ -246,9 +248,7 @@ function renderCommunityComments(listId, comments, category, parentId, deleteHan
         const head = el('div', 'comment-head');
         head.append(el('strong', '', comment.author_name), el('time', 'comment-time', danishDateTime(comment.insert_time)));
         if (isAdminUser(currentUser)) {
-            const button = el('button', 'comment-remove', '✕');
-            button.type = 'button';
-            button.setAttribute('aria-label', 'Slet kommentar');
+            const button = iconButton('delete', 'Slet kommentar', 'comment-remove');
             button.addEventListener('click', () => deleteHandler(comment));
             head.append(button);
         }
@@ -444,16 +444,50 @@ function renderPosts() {
     list.replaceChildren();
     for (const post of visible) {
         const card = el('article', 'post-card');
-        card.append(el('strong', '', post.author_name),
-            el('p', 'booking-owner', danishDateTime(post.insert_time)),
-            el('p', 'post-card-body', post.body));
+        const head = el('div', 'post-card-head');
+        const avatar = el('span', 'post-avatar', post.author_name.trim().charAt(0).toUpperCase());
+        avatar.setAttribute('aria-hidden', 'true');
+        const author = el('div', 'post-author');
+        author.append(el('strong', '', post.author_name), el('time', 'post-time', danishDateTime(post.insert_time)));
+        head.append(avatar, author);
+        card.append(head, el('p', 'post-card-body', post.body));
         const photos = el('div', 'comment-photos');
         card.append(photos);
         renderCommunityPhotos(`posts/${post.id}/${post.id}`, photos);
-        const button = el('button', 'today-btn', `Se opslag og svar (${postComments.filter(c => c.post_id === post.id).length})`);
-        button.type = 'button';
-        button.addEventListener('click', () => openPostDetails(post.id));
-        card.append(button);
+        const comments = postComments.filter(comment => comment.post_id === post.id);
+        const actions = el('div', 'post-actions');
+        const reply = iconButton('comment', `Svar på opslag (${comments.length})`, 'icon-btn post-reply');
+        reply.append(el('span', 'post-comment-count', String(comments.length)));
+        reply.addEventListener('click', () => openPostDetails(post.id));
+        actions.append(reply);
+        if (canManageCommunity(post)) {
+            const edit = iconButton('edit', 'Rediger opslag');
+            edit.addEventListener('click', () => openPostForm(post));
+            const remove = iconButton('delete', 'Slet opslag', 'icon-btn icon-btn-danger');
+            remove.addEventListener('click', () => deletePost(post.id));
+            actions.append(edit, remove);
+        }
+        const toggle = el('button', 'post-comments-toggle', collapsedPostComments.has(post.id) ? '⌄' : '⌃');
+        toggle.type = 'button';
+        toggle.setAttribute('aria-label', collapsedPostComments.has(post.id) ? 'Vis kommentarer' : 'Skjul kommentarer');
+        toggle.setAttribute('aria-expanded', String(!collapsedPostComments.has(post.id)));
+        const commentsId = `post-comments-${post.id}`;
+        toggle.setAttribute('aria-controls', commentsId);
+        toggle.addEventListener('click', () => {
+            if (collapsedPostComments.has(post.id)) collapsedPostComments.delete(post.id);
+            else collapsedPostComments.add(post.id);
+            const expanded = !collapsedPostComments.has(post.id);
+            commentList.hidden = !expanded;
+            toggle.textContent = expanded ? '⌃' : '⌄';
+            toggle.setAttribute('aria-expanded', String(expanded));
+            toggle.setAttribute('aria-label', expanded ? 'Skjul kommentarer' : 'Vis kommentarer');
+        });
+        actions.append(toggle);
+        const commentList = el('ul', 'comment-list post-comments');
+        commentList.id = commentsId;
+        commentList.hidden = collapsedPostComments.has(post.id);
+        renderCommunityComments(commentList, comments, 'posts', post.id, deletePostComment);
+        card.append(actions, commentList);
         list.append(card);
     }
     const calendar = $('postsCalendar');
@@ -545,8 +579,8 @@ async function submitPost(event) {
     }
 }
 
-async function deletePost() {
-    const post = posts.find(row => row.id === activePostId);
+async function deletePost(id = activePostId) {
+    const post = posts.find(row => row.id === id);
     if (!post || !canManageCommunity(post) || communityBusy || !window.confirm('Slet opslaget, dets svar og billeder?')) return;
     communityBusy = true;
     try {
@@ -554,7 +588,7 @@ async function deletePost() {
             ...postComments.filter(c => c.post_id === post.id).map(c => `posts/${post.id}/${c.id}`)]);
         const { error } = await supabaseClient.from('posts').delete().eq('id', post.id);
         if (error) throw new Error(error.message);
-        closePostDetails();
+        if (activePostId === id) closePostDetails();
         await loadPosts();
     } catch (error) {
         showToast(`Opslaget kunne ikke slettes: ${error.message}`, 'error');
@@ -578,7 +612,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('initiativeFormClose').addEventListener('click', () => closeCommunityModal('initiativeFormModal'));
     $('newPostBtn').addEventListener('click', () => openPostForm(null));
     $('postEdit').addEventListener('click', () => openPostForm(posts.find(item => item.id === activePostId)));
-    $('postDelete').addEventListener('click', deletePost);
+    $('postDelete').addEventListener('click', () => deletePost());
     $('postForm').addEventListener('submit', submitPost);
     $('postCommentForm').addEventListener('submit', event => submitCommunityComment(event, 'post'));
     $('postClose').addEventListener('click', closePostDetails);
@@ -586,6 +620,14 @@ document.addEventListener('DOMContentLoaded', () => {
     $('postsPrevMonth').addEventListener('click', () => shiftPostMonth(-1));
     $('postsNextMonth').addEventListener('click', () => shiftPostMonth(1));
     $('postsShowMonth').addEventListener('click', () => { postDay = null; renderPosts(); });
+    $('postsCalendarToggle').addEventListener('click', () => {
+        const button = $('postsCalendarToggle');
+        const expanded = button.getAttribute('aria-expanded') !== 'true';
+        button.setAttribute('aria-expanded', String(expanded));
+        button.setAttribute('aria-label', expanded ? 'Skjul kalender' : 'Vis kalender');
+        button.textContent = expanded ? '⌃' : '⌄';
+        $('postsCalendar').classList.toggle('expanded', expanded);
+    });
     for (const [id, close] of [
         ['initiativeModal', closeInitiativeDetails], ['initiativeFormModal', () => closeCommunityModal('initiativeFormModal')],
         ['postModal', closePostDetails], ['postFormModal', () => closeCommunityModal('postFormModal')],

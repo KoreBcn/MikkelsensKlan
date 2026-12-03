@@ -98,14 +98,12 @@ function renderDoodles() {
         }
         item.append(options);
         if (isAdminUser(currentUser) || poll.user_id === currentUser.id) {
-            const edit = el('button', 'today-btn', 'Rediger');
-            edit.type = 'button';
+            const edit = iconButton('edit', 'Rediger afstemning');
             edit.addEventListener('click', () => openDoodleForm(poll));
             item.append(edit);
         }
         if (isAdminUser(currentUser)) {
-            const remove = el('button', 'today-btn doodle-delete', 'Slet afstemning');
-            remove.type = 'button';
+            const remove = iconButton('delete', 'Slet afstemning', 'icon-btn icon-btn-danger doodle-delete');
             remove.addEventListener('click', () => deleteDoodle(poll));
             item.append(remove);
         }
@@ -251,6 +249,7 @@ function renderSpecialEvents() {
         button.type = 'button';
         const text = el('span', 'booking-text');
         text.append(el('strong', '', event.title), el('span', 'booking-range', formatRange(event.start_date, event.end_date)));
+        if (!event.allow_booking_overlap) text.append(el('span', 'booking-comment', 'Bookinger er ikke tilladt på disse datoer'));
         if (event.description) text.append(el('span', 'booking-comment', event.description));
         button.append(text);
         button.addEventListener('click', () => openEventForm(event));
@@ -268,6 +267,8 @@ function openEventForm(event) {
     $('eventDescription').value = event ? event.description : '';
     $('eventStart').value = event ? formatDisplayDate(event.start_date) : '';
     $('eventEnd').value = event ? formatDisplayDate(event.end_date) : '';
+    $('eventAllowOverlap').checked = event ? event.allow_booking_overlap : true;
+    $('eventAllowOverlap').disabled = !admin;
     for (const id of ['eventTitle', 'eventDescription']) $(id).disabled = !admin;
     for (const id of ['eventStart', 'eventEnd']) setCompactDateDisabled($(id), !admin);
     $('eventDelete').hidden = !admin || !event;
@@ -290,7 +291,7 @@ async function submitEvent(event) {
     eventBusy = true;
     $('eventSave').disabled = true;
     try {
-        const values = { title, description, start_date, end_date };
+        const values = { title, description, start_date, end_date, allow_booking_overlap: $('eventAllowOverlap').checked };
         const result = editingEventId
             ? await supabaseClient.from('special_events').update(values).eq('id', editingEventId).select('id').single()
             : await supabaseClient.from('special_events').insert(values).select('id').single();

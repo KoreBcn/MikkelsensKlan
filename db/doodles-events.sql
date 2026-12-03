@@ -1,4 +1,4 @@
--- Run after schema.sql. Doodles and special events are independent of bookings.
+-- Run after schema.sql.
 create table if not exists public.doodles (
     id uuid primary key default gen_random_uuid(),
     user_id uuid not null default auth.uid() references auth.users (id),
@@ -39,9 +39,39 @@ create table if not exists public.special_events (
     description text not null default '' check (length(description) <= 2000),
     start_date date not null,
     end_date date not null check (end_date >= start_date),
+    allow_booking_overlap boolean not null default true,
     insert_time timestamptz not null default now(),
     update_time timestamptz not null default now()
 );
+
+alter table public.special_events add column if not exists allow_booking_overlap boolean not null default true;
+
+-- Serialize both sides of the check with the existing booking overlap trigger.
+create or replace function public.reject_event_booking_overlap() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+    perform pg_advisory_xact_lock(hashtext('bookings_overlap'));
+    if tg_table_name = 'special_events' then
+        if not new.allow_booking_overlap and exists (
+            select 1 from public.bookings b where b.status = 'active'
+                and b.start_date <= new.end_date and b.end_date >= new.start_date
+        ) then
+            raise exception 'Begivenheden overlapper en eksisterende booking' using errcode = '23P01';
+        end if;
+    elsif new.status = 'active' and exists (
+        select 1 from public.special_events e where not e.allow_booking_overlap
+            and e.start_date <= new.end_date and e.end_date >= new.start_date
+    ) then
+        raise exception 'Datoerne overlapper en begivenhed, der ikke tillader booking' using errcode = '23P01';
+    end if;
+    return new;
+end $$;
+drop trigger if exists special_events_booking_overlap on public.special_events;
+create trigger special_events_booking_overlap before insert or update on public.special_events
+    for each row execute function public.reject_event_booking_overlap();
+drop trigger if exists bookings_event_overlap on public.bookings;
+create trigger bookings_event_overlap before insert or update on public.bookings
+    for each row execute function public.reject_event_booking_overlap();
 
 drop trigger if exists doodles_times on public.doodles;
 create trigger doodles_times before insert or update on public.doodles
@@ -63,7 +93,8 @@ alter table public.special_events enable row level security;
 revoke all on public.doodles, public.doodle_dates, public.doodle_votes, public.special_events from anon, authenticated;
 grant select on public.doodles, public.doodle_dates, public.doodle_votes, public.special_events to authenticated;
 grant delete on public.doodles to authenticated;
-grant insert (title, description, start_date, end_date), update (title, description, start_date, end_date),
+grant insert (title, description, start_date, end_date, allow_booking_overlap),
+    update (title, description, start_date, end_date, allow_booking_overlap),
     delete on public.special_events to authenticated;
 
 drop policy if exists doodles_read on public.doodles;

@@ -22,6 +22,20 @@ function el(tag, className, text) {
     return node;
 }
 
+function iconButton(icon, label, className = 'icon-btn') {
+    const button = el('button', className);
+    button.type = 'button';
+    button.setAttribute('aria-label', label);
+    button.title = label;
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('aria-hidden', 'true');
+    const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    use.setAttribute('href', `#icon-${icon}`);
+    svg.append(use);
+    button.append(svg);
+    return button;
+}
+
 function showToast(message, kind = 'info') {
     const toast = $('toast');
     toast.textContent = message;
@@ -79,6 +93,7 @@ async function deliverNotifications() {
 }
 
 function describeSaveError(error) {
+    if (error.code === '23P01' && error.message.includes('begivenhed')) return error.message;
     if (error.code === '23P01') return 'Datoerne overlapper en anden booking. Kalenderen er opdateret.';
     if (error.code === '42501') return 'Du kan kun ændre dine egne bookinger.';
     return error.message || 'Bookingen kunne ikke gemmes.';
@@ -104,6 +119,7 @@ function renderCalendar() {
         for (const cell of week) {
             const dayBookings = bookingsOnDate(bookings, cell.date);
             const dayEvents = specialEvents.filter(event => event.start_date <= cell.date && event.end_date >= cell.date);
+            const blocked = dayEvents.some(event => !event.allow_booking_overlap);
             const booking = dayBookings[0] || null;
             const button = el('button', 'day');
             button.type = 'button';
@@ -111,6 +127,7 @@ function renderCalendar() {
             if (!cell.inMonth) button.classList.add('outside');
             if (cell.date === today) button.classList.add('today');
             if (cell.date < today && !booking) button.classList.add('past');
+            if (blocked) button.classList.add('event-blocked');
             if (start && cell.date >= start && cell.date <= rangeEnd) button.classList.add('selected');
 
             button.append(el('span', 'day-number', String(cell.day)));
@@ -126,11 +143,11 @@ function renderCalendar() {
                 for (const b of dayBookings) button.append(el('span', 'day-name', b.booker_name));
                 button.setAttribute('aria-label', `${formatDisplayDate(cell.date)}, booket af ${dayBookings.map(b => b.booker_name).join(' og ')}`);
             } else {
-                button.setAttribute('aria-label', `${formatDisplayDate(cell.date)}, ledig`);
+                button.setAttribute('aria-label', `${formatDisplayDate(cell.date)}, ${blocked ? 'ikke ledig til booking' : 'ledig'}`);
             }
             if (dayEvents.length) {
                 for (const event of dayEvents) button.append(el('span', 'day-event', `◆ ${event.title}`));
-                button.setAttribute('aria-label', `${button.getAttribute('aria-label')}, begivenheder: ${dayEvents.map(event => event.title).join(', ')}`);
+                button.setAttribute('aria-label', `${button.getAttribute('aria-label')}, begivenheder: ${dayEvents.map(event => `${event.title}${event.allow_booking_overlap ? '' : ' (ingen booking)'}`).join(', ')}`);
             }
             button.addEventListener('click', () => onDayClick(cell.date, dayBookings));
             calendar.append(button);
@@ -188,6 +205,10 @@ function onDayClick(date, dayBookings) {
         if (!dayBookings.length) showToast('Tidligere datoer kan ikke bookes.', 'info');
         return;
     }
+    if (specialEvents.some(event => !event.allow_booking_overlap && event.start_date <= date && event.end_date >= date)) {
+        showToast('Dagen kan ikke bookes på grund af en begivenhed.', 'error');
+        return;
+    }
     if (!pending) {
         if (!canStartOn(bookings, date)) {
             if (!dayBookings.length) return;
@@ -199,6 +220,9 @@ function onDayClick(date, dayBookings) {
         const range = orderRange(selection.start, date);
         if (range.start === range.end) {
             selection = { start: date, end: null };
+        } else if (specialEvents.some(event => !event.allow_booking_overlap && event.start_date <= range.end && event.end_date >= range.start)) {
+            showToast('Perioden overlapper en begivenhed, der ikke tillader booking.', 'error');
+            return;
         } else if (findConflict(bookings, range.start, range.end)) {
             showToast('Perioden overlapper en booking.', 'error');
             selection = { start: date, end: null };
@@ -349,6 +373,22 @@ function bindUi() {
     $('bookingForm').addEventListener('submit', submitBooking);
     $('bookingCancelBooking').addEventListener('click', cancelBooking);
     $('bookingModal').addEventListener('click', event => { if (event.target === $('bookingModal')) closeBookingModal(); });
+    const help = {
+        calendar: ['Kalender', 'Vælg datoer for at booke. Administratorer kan oprette begivenheder og vælge, om bookinger må overlappe dem.'],
+        initiatives: ['Initiativer', 'Stem for eller imod inden fristen. Flere stemmer for end imod godkender initiativet; ellers afvises det.'],
+        doodles: ['Doodles', 'Stem på, hvilke datoer du kan eller ikke kan. Efter fristen vises afstemningen under Afsluttede.'],
+        posts: ['Opslag', 'Del opslag og billeder, og svar på andres opslag. Brug kalenderen til at finde opslag fra en bestemt dag eller måned.'],
+    };
+    for (const button of document.querySelectorAll('.tab-help')) button.addEventListener('click', () => {
+        const [title, text] = help[button.dataset.help];
+        $('tabHelpTitle').textContent = `Om ${title.toLowerCase()}`;
+        $('tabHelpText').textContent = text;
+        $('tabHelpModal').classList.add('open');
+        syncModalLock();
+    });
+    const closeTabHelp = () => { $('tabHelpModal').classList.remove('open'); syncModalLock(); };
+    $('tabHelpClose').addEventListener('click', closeTabHelp);
+    $('tabHelpModal').addEventListener('click', event => { if (event.target === $('tabHelpModal')) closeTabHelp(); });
     document.addEventListener('keydown', event => { if (event.key === 'Escape') closeTopModal(); });
     $('tabMenuToggle').addEventListener('click', () => setTabMenuOpen(!$('tabSwitcher').classList.contains('open')));
     $('tabSwitcher').addEventListener('click', event => {
@@ -460,6 +500,8 @@ async function applyAuthSession(session) {
         bookings = [];
         selection = { start: null, end: null };
         closeBookingModal();
+        $('tabHelpModal').classList.remove('open');
+        syncModalLock();
         resetProjects();
         resetCommunity();
         resetDoodlesEvents();
@@ -529,11 +571,26 @@ async function initializeSupabaseAuth() {
     await applyAuthSession(data.session);
 }
 
+async function configureServiceWorker() {
+    if (!('serviceWorker' in navigator)) return;
+    if (['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)) {
+        const script = new URL('sw.js', window.location.href).href;
+        const scope = new URL('.', script).href;
+        const registration = await navigator.serviceWorker.getRegistration(scope);
+        if (registration && registration.scope === scope
+            && [registration.active, registration.waiting, registration.installing].some(worker => worker && worker.scriptURL === script)) {
+            await registration.unregister();
+        }
+        return;
+    }
+    await navigator.serviceWorker.register('sw.js');
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     const now = new Date();
     viewYear = now.getFullYear();
     viewMonth = now.getMonth();
     bindUi();
     initializeSupabaseAuth();
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+    configureServiceWorker().catch(error => console.warn('Service worker kunne ikke konfigureres:', error));
 });

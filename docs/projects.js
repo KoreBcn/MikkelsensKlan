@@ -299,10 +299,7 @@ function renderIdeaDetails() {
         const head = el('div', 'comment-head');
         head.append(el('strong', '', comment.author_name), el('time', 'comment-time', formatDateTime(comment.insert_time)));
         if (isAdminUser(currentUser)) {
-            const remove = el('button', 'comment-remove', '✕');
-            remove.type = 'button';
-            remove.setAttribute('aria-label', 'Slet kommentar');
-            remove.title = 'Slet kommentar (admin)';
+            const remove = iconButton('delete', 'Slet kommentar', 'comment-remove');
             remove.addEventListener('click', () => deleteComment(comment.id));
             head.append(remove);
         }

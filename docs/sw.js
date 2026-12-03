@@ -1,4 +1,4 @@
-const CACHE = 'mikkelsensklan-shell-v18';
+const CACHE = 'sleipnersvej-shell-v20';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'calendar-utils.js', 'projects.js', 'projects-utils.js', 'supabase-config.js',
     'community.js', 'community-utils.js', 'doodles-events.js', 'manifest.webmanifest', 'icons/logo.svg'];
 

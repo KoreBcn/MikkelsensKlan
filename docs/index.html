@@ -6,28 +6,33 @@
     <meta name="theme-color" content="#0f172a">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-title" content="MikkelsensKlan">
-    <link rel="manifest" href="manifest.webmanifest?v=1">
-    <link rel="icon" href="icons/logo.svg" type="image/svg+xml">
-    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-    <title>MikkelsensKlan</title>
-    <link rel="stylesheet" href="styles.css?v=15">
+    <meta name="apple-mobile-web-app-title" content="Sleipnersvej">
+    <link rel="manifest" href="manifest.webmanifest?v=2">
+    <link rel="icon" href="icons/logo.svg?v=2" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=2">
+    <title>Sleipnersvej</title>
+    <link rel="stylesheet" href="styles.css?v=16">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js"></script>
     <script src="calendar-utils.js?v=6" defer></script>
     <script src="projects-utils.js?v=5" defer></script>
     <script src="community-utils.js?v=2" defer></script>
-    <script src="app.js?v=10" defer></script>
-    <script src="projects.js?v=10" defer></script>
-    <script src="community.js?v=3" defer></script>
-    <script src="doodles-events.js?v=4" defer></script>
+    <script src="app.js?v=12" defer></script>
+    <script src="projects.js?v=11" defer></script>
+    <script src="community.js?v=4" defer></script>
+    <script src="doodles-events.js?v=5" defer></script>
 </head>
 <body>
+<svg aria-hidden="true" class="svg-definitions" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="icon-edit" viewBox="0 0 24 24"><path d="M4 20h4l11-11-4-4L4 16v4zM13.5 6.5l4 4M15 5l2-2 4 4-2 2"/></symbol>
+    <symbol id="icon-delete" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v6m4-6v6"/></symbol>
+    <symbol id="icon-comment" viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-3.5-.7L4 21l1.5-4A8.5 8.5 0 1 1 21 11.5z"/></symbol>
+</svg>
 
 <section id="authGate" class="auth-gate">
     <form id="loginForm" class="auth-card">
-        <img class="logo-icon auth-logo" src="icons/logo.svg" alt="MikkelsensKlan">
-        <h1>MikkelsensKlan</h1>
+        <img class="logo-icon auth-logo" src="icons/logo.svg?v=2" alt="Sleipnersvej">
+        <h1>Sleipnersvej</h1>
         <p>Log ind for at fortsætte.</p>
         <label for="loginEmail">E-mail</label>
         <input id="loginEmail" type="email" autocomplete="username" required>
@@ -39,7 +44,7 @@
     </form>
 
     <form id="passwordForm" class="auth-card" hidden>
-        <img class="logo-icon auth-logo" src="icons/logo.svg" alt="MikkelsensKlan">
+        <img class="logo-icon auth-logo" src="icons/logo.svg?v=2" alt="Sleipnersvej">
         <h1>Vælg en adgangskode</h1>
         <p id="passwordIntro">Vælg en adgangskode for at færdiggøre din konto.</p>
         <label for="newPassword">Ny adgangskode</label>
@@ -56,8 +61,8 @@
 <header>
     <div class="header-content">
         <div class="logo">
-            <img class="logo-icon" src="icons/logo.svg" alt="" aria-hidden="true">
-            <h1>MikkelsensKlan</h1>
+            <img class="logo-icon" src="icons/logo.svg?v=2" alt="" aria-hidden="true">
+            <h1>Sleipnersvej</h1>
         </div>
         <nav>
             <button class="mobile-menu-btn" id="tabMenuToggle" type="button"
@@ -91,6 +96,7 @@
         <h2 id="monthTitle" aria-live="polite"></h2>
         <button class="icon-btn" id="nextMonth" type="button" aria-label="Næste måned" title="Næste måned">›</button>
         <button class="today-btn" id="todayBtn" type="button" aria-label="Gå til i dag" title="Gå til i dag">I dag</button>
+        <button class="icon-btn tab-help" data-help="calendar" type="button" aria-label="Om kalenderen" title="Om kalenderen">?</button>
     </div>
 
     <div class="calendar-event-toolbar"><button id="newEventBtn" class="today-btn" type="button" hidden>Opret begivenhed</button></div>
@@ -132,7 +138,7 @@
 <section id="initiativesTab" class="tab-panel" hidden>
     <div class="calendar-toolbar">
         <h2 class="projects-title">Initiativer</h2>
-        <button id="newInitiativeBtn" class="btn-primary" type="button">Nyt initiativ</button>
+        <div class="toolbar-actions"><button id="newInitiativeBtn" class="btn-primary" type="button">Nyt initiativ</button><button class="icon-btn tab-help" data-help="initiatives" type="button" aria-label="Om initiativer" title="Om initiativer">?</button></div>
     </div>
     <div class="subtabs" aria-label="Initiativer">
         <button id="initiativeVotingTab" class="subtab-btn active" type="button">Afstemning</button>
@@ -146,7 +152,7 @@
 <section id="doodlesTab" class="tab-panel" hidden>
     <div class="calendar-toolbar">
         <h2 class="projects-title">Doodles</h2>
-        <button id="newDoodleBtn" class="btn-primary" type="button" hidden>Ny afstemning</button>
+        <div class="toolbar-actions"><button id="newDoodleBtn" class="btn-primary" type="button" hidden>Ny afstemning</button><button class="icon-btn tab-help" data-help="doodles" type="button" aria-label="Om doodles" title="Om doodles">?</button></div>
     </div>
     <div class="subtabs" aria-label="Doodles">
         <button id="doodleVotingTab" class="subtab-btn active" type="button">Afstemning</button>
@@ -161,9 +167,18 @@
 <section id="postsTab" class="tab-panel" hidden>
     <div class="calendar-toolbar">
         <h2 class="projects-title">Opslag</h2>
-        <button id="newPostBtn" class="btn-primary" type="button">Nyt opslag</button>
+        <div class="toolbar-actions"><button id="newPostBtn" class="btn-primary" type="button">Nyt opslag</button><button class="icon-btn tab-help" data-help="posts" type="button" aria-label="Om opslag" title="Om opslag">?</button></div>
     </div>
     <div class="posts-layout">
+        <aside class="posts-calendar" aria-label="Opslagskalender">
+            <div class="calendar-toolbar">
+                <button id="postsPrevMonth" class="icon-btn" type="button" aria-label="Forrige måned">‹</button>
+                <h2 id="postsMonthTitle"></h2>
+                <button id="postsNextMonth" class="icon-btn" type="button" aria-label="Næste måned">›</button>
+                <button id="postsCalendarToggle" class="icon-btn posts-calendar-toggle" type="button" aria-label="Vis kalender" aria-controls="postsCalendar" aria-expanded="false">⌄</button>
+            </div>
+            <div id="postsCalendar" class="posts-calendar-grid"></div>
+        </aside>
         <div>
             <div class="posts-filter">
                 <h3 id="postsHeading"></h3>
@@ -172,14 +187,6 @@
             <div id="postsList" class="posts-list"></div>
             <p class="empty-note" id="postsEmpty" hidden>Ingen opslag i denne periode.</p>
         </div>
-        <aside class="posts-calendar" aria-label="Opslagskalender">
-            <div class="calendar-toolbar">
-                <button id="postsPrevMonth" class="icon-btn" type="button" aria-label="Forrige måned">‹</button>
-                <h2 id="postsMonthTitle"></h2>
-                <button id="postsNextMonth" class="icon-btn" type="button" aria-label="Næste måned">›</button>
-            </div>
-            <div id="postsCalendar" class="posts-calendar-grid"></div>
-        </aside>
     </div>
 </section>
 </main>
@@ -235,8 +242,10 @@
                 <div class="form-group"><label for="eventStart">Fra (YYYYMMdd)</label><input id="eventStart" type="text" inputmode="numeric" placeholder="YYYYMMdd" maxlength="8" required></div>
                 <div class="form-group"><label for="eventEnd">Til (YYYYMMdd)</label><input id="eventEnd" type="text" inputmode="numeric" placeholder="YYYYMMdd" maxlength="8" required></div>
             </div>
+            <label class="event-overlap-option"><input id="eventAllowOverlap" type="checkbox" checked> Tillad bookinger på begivenhedens datoer</label>
+            <p class="empty-note">Hvis dette fravælges, må begivenheden ikke overlappe en eksisterende booking, og ingen kan booke på dens datoer.</p>
             <p class="form-error" id="eventError" role="alert"></p>
-            <div class="modal-actions"><button id="eventDelete" class="today-btn" type="button" hidden>Slet</button><button id="eventSave" class="btn-primary" type="submit">Gem</button></div>
+            <div class="modal-actions"><button id="eventDelete" class="icon-btn icon-btn-danger" type="button" aria-label="Slet begivenhed" title="Slet begivenhed" hidden><svg aria-hidden="true"><use href="#icon-delete"></use></svg></button><button id="eventSave" class="btn-primary" type="submit">Gem</button></div>
         </form>
     </div>
 </div>
@@ -374,8 +383,8 @@
         </div>
         <p id="initiativeResult" class="booking-owner"></p>
         <div class="initiative-management">
-            <button id="initiativeEdit" class="today-btn" type="button" hidden>Rediger</button>
-            <button id="initiativeDelete" class="today-btn" type="button" hidden>Slet</button>
+            <button id="initiativeEdit" class="icon-btn" type="button" aria-label="Rediger initiativ" title="Rediger initiativ" hidden><svg aria-hidden="true"><use href="#icon-edit"></use></svg></button>
+            <button id="initiativeDelete" class="icon-btn icon-btn-danger" type="button" aria-label="Slet initiativ" title="Slet initiativ" hidden><svg aria-hidden="true"><use href="#icon-delete"></use></svg></button>
         </div>
         <h3 class="idea-comments-title">Kommentarer</h3>
         <ul id="initiativeComments" class="comment-list"></ul>
@@ -411,8 +420,8 @@
         <p id="postBody" class="idea-description"></p>
         <div id="postPhotos" class="comment-photos"></div>
         <div class="initiative-management">
-            <button id="postEdit" class="today-btn" type="button" hidden>Rediger</button>
-            <button id="postDelete" class="today-btn" type="button" hidden>Slet</button>
+            <button id="postEdit" class="icon-btn" type="button" aria-label="Rediger opslag" title="Rediger opslag" hidden><svg aria-hidden="true"><use href="#icon-edit"></use></svg></button>
+            <button id="postDelete" class="icon-btn icon-btn-danger" type="button" aria-label="Slet opslag" title="Slet opslag" hidden><svg aria-hidden="true"><use href="#icon-delete"></use></svg></button>
         </div>
         <h3 class="idea-comments-title">Svar</h3>
         <ul id="postComments" class="comment-list"></ul>
@@ -438,6 +447,12 @@
 </div>
 
 <!-- How projects work -->
+<div class="modal-overlay" id="tabHelpModal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="tabHelpTitle">
+        <div class="modal-header"><h2 id="tabHelpTitle"></h2><button class="modal-close" id="tabHelpClose" type="button" aria-label="Luk">✕</button></div>
+        <p id="tabHelpText" class="help-body"></p>
+    </div>
+</div>
 <div class="modal-overlay" id="helpModal">
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
         <div class="modal-header">
