@@ -2,7 +2,7 @@
 
 Private family app (about 10 users), mobile-first, hosted on GitHub Pages with Supabase as backend.
 The interface is in Danish and includes a calendar, projects, initiatives, doodles and posts.
-Dates are displayed and entered as `YYYYMMdd` (for example `20261203`); the database continues to store ISO dates and timestamps.
+Dates outside doodles are displayed as `YYYY.MM.DD` (for example `2026.12.03`); date inputs also accept the previous `YYYYMMdd` format. Doodles retain their existing formats. The database continues to store ISO dates and timestamps.
 
 ## Behaviour
 

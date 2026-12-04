@@ -12,7 +12,7 @@ export type BookingEvent = {
 const escapeHtml = (value: string) =>
     value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
 
-const formatDate = (date: string) => date.replace(/-/g, '');
+const formatDate = (date: string) => date.replace(/-/g, '.');
 export const formatRange = (start: string, end: string) =>
     (start === end ? formatDate(start) : `${formatDate(start)} → ${formatDate(end)}`);
 

@@ -39,6 +39,7 @@ function setup() {
         isValidIsoDate: calendar.isValidIsoDate,
         parseDisplayDate: calendar.parseDisplayDate,
         formatDisplayDate: calendar.formatDisplayDate,
+        formatCompactDate: calendar.formatCompactDate,
         formatDoodleDate: calendar.formatDoodleDate,
         validateBookingDates: calendar.validateBookingDates,
         todayIso: () => '2030-01-01',
@@ -178,6 +179,7 @@ test('grid shows counts and individual votes, including maybe and closed polls',
     assert.equal(rows[1].children[0].text, 'Bo (dig)');
     const [yes, maybe] = rows[1].children[1].children[0].children;
     assert.equal(yes.attributes['aria-pressed'], 'false');
+    assert.equal(yes.attributes['aria-label'], 'Kan, 20300702, Fest');
     assert.equal(maybe.attributes['aria-pressed'], 'true');
     assert.equal(rows[2].children[0].text, 'Anna');
     assert.equal(rows[2].children[1].children[0].attributes['aria-label'], 'Kan');
@@ -201,10 +203,11 @@ test('only admins create events; an event is saved separately from bookings', as
     await submit('submitEvent');
     assert.equal(calls.length, 0);
     vm.runInContext('currentUser.admin = true', context);
-    elements.eventEnd.value = '20300701';
+    elements.eventStart.value = '2030.07.02';
+    elements.eventEnd.value = '2030.07.01';
     await submit('submitEvent');
     assert.match(elements.eventError.textContent, /før/);
-    elements.eventEnd.value = '20300703';
+    elements.eventEnd.value = '2030.07.03';
     await submit('submitEvent');
     assert.equal(calls.length, 1);
     assert.equal(calls[0].table, 'special_events');

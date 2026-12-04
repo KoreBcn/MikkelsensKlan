@@ -28,7 +28,7 @@ function formatDateTime(value) {
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return '';
     const pad = n => String(n).padStart(2, '0');
-    return `${String(date.getFullYear()).padStart(4, '0')}${pad(date.getMonth() + 1)}${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    return `${String(date.getFullYear()).padStart(4, '0')}.${pad(date.getMonth() + 1)}.${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 function formatBudget(value) {
@@ -55,7 +55,7 @@ function parseIdeaForm({ title, comments, budget, startDate, timeRequired, statu
 
     const startText = String(startDate || '').trim();
     const start = startText ? parseDisplayDate(startText) : null;
-    if (startText && !start) return { error: 'Brug startdatoformatet YYYYMMdd.' };
+    if (startText && !start) return { error: 'Brug startdatoformatet YYYY.MM.DD.' };
 
     return {
         value: {

@@ -59,7 +59,7 @@ function closeDatePicker(restoreFocus = false) {
     return true;
 }
 
-function addCompactDatePicker(input) {
+function addCompactDatePicker(input, formatDate = formatDisplayDate) {
     const wrapper = el('div', 'compact-date-field');
     const button = el('button', 'icon-btn compact-date-picker', '📅');
     button.type = 'button';
@@ -120,10 +120,10 @@ function addCompactDatePicker(input) {
                 day.disabled = !isValidIsoDate(cell.date);
                 day.classList.toggle('outside', !cell.inMonth);
                 day.classList.toggle('selected', cell.date === selected);
-                day.setAttribute('aria-label', formatDisplayDate(cell.date));
+                day.setAttribute('aria-label', formatDate(cell.date));
                 day.setAttribute('aria-pressed', String(cell.date === selected));
                 day.addEventListener('click', () => {
-                    input.value = formatDisplayDate(cell.date);
+                    input.value = formatDate(cell.date);
                     input.dispatchEvent(new Event('input', { bubbles: true }));
                     closeDatePicker(true);
                 });
@@ -456,7 +456,8 @@ function switchTab(tab) {
 }
 
 function bindUi() {
-    for (const id of ['bookingStart', 'bookingEnd', 'eventStart', 'eventEnd', 'ideaFormStart', 'initiativeDeadline', 'doodleDeadline']) addCompactDatePicker($(id));
+    for (const id of ['bookingStart', 'bookingEnd', 'eventStart', 'eventEnd', 'ideaFormStart', 'initiativeDeadline']) addCompactDatePicker($(id));
+    addCompactDatePicker($('doodleDeadline'), formatCompactDate);
     $('prevMonth').addEventListener('click', () => shiftMonth(-1));
     $('nextMonth').addEventListener('click', () => shiftMonth(1));
     $('todayBtn').addEventListener('click', goToToday);

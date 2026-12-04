@@ -26,9 +26,9 @@ function copenhagenInstant(value) {
     return matches.length ? new Date(Math.max(...matches)).toISOString() : null;
 }
 
-function danishDateTime(value) {
+function danishDateTime(value, formatDate = formatDisplayDate) {
     const local = copenhagenInput(value);
-    return `${formatDisplayDate(local.slice(0, 10))} ${local.slice(11)}`;
+    return `${formatDate(local.slice(0, 10))} ${local.slice(11)}`;
 }
 
 if (typeof module !== 'undefined') {
