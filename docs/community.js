@@ -436,6 +436,7 @@ function renderPosts() {
         .format(new Date(Date.UTC(postYear, postMonth, 1)));
     $('postsMonthTitle').textContent = title;
     $('postsHeading').textContent = postDay ? formatDisplayDate(postDay) : title;
+    $('postsHeading').classList.toggle('month-heading', !postDay);
     $('postsShowMonth').hidden = !postDay;
     const monthPosts = posts.filter(post => copenhagenDate(post.insert_time).startsWith(monthKey));
     const visible = monthPosts.filter(post => !postDay || copenhagenDate(post.insert_time) === postDay);

@@ -12,9 +12,9 @@ function setup() {
     const elements = {
         doodleTitle: { value: 'Planlægning' },
         doodleDescription: { value: 'Vælg en dato' },
-        doodleDeadline: { value: '20300701' },
+        doodleDeadline: { value: '2030.07.01' },
         doodleDeadlineTime: { value: '12:00' },
-        doodleDateInputs: { querySelectorAll: () => [{ value: '20300702' }, { value: '20300703' }] },
+        doodleDateInputs: { querySelectorAll: () => [{ value: '2030.07.02' }, { value: '2030.07.03' }] },
         doodleFormError: { textContent: '' },
         doodleStatus: { textContent: '' },
         eventTitle: { value: 'Fælles arbejde' },
@@ -123,7 +123,7 @@ test('editing fills the form with existing fields and date choices', () => {
     assert.equal(elements.doodleFormTitle.textContent, 'Rediger afstemning');
     assert.equal(elements.doodleTitle.value, 'Fest');
     assert.equal(elements.doodleDescription.value, 'Hej');
-    assert.equal(elements.doodleDeadline.value, '20300701');
+    assert.equal(elements.doodleDeadline.value, '2030.07.01');
     assert.equal(elements.doodleDeadlineTime.value, '12:00');
     assert.deepEqual(dates, ['2030-07-02', '2030-07-03']);
     assert.equal(elements.doodleSave.textContent, 'Gem');
@@ -179,7 +179,7 @@ test('grid shows counts and individual votes, including maybe and closed polls',
     assert.equal(rows[1].children[0].text, 'Bo (dig)');
     const [yes, maybe] = rows[1].children[1].children[0].children;
     assert.equal(yes.attributes['aria-pressed'], 'false');
-    assert.equal(yes.attributes['aria-label'], 'Kan, 20300702, Fest');
+    assert.equal(yes.attributes['aria-label'], 'Kan, 2030.07.02, Fest');
     assert.equal(maybe.attributes['aria-pressed'], 'true');
     assert.equal(rows[2].children[0].text, 'Anna');
     assert.equal(rows[2].children[1].children[0].attributes['aria-label'], 'Kan');
