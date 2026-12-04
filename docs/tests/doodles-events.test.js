@@ -131,6 +131,26 @@ test('editing fills the form with existing fields and date choices', () => {
     assert.equal(elements.doodleTitle.value, 'Fest');
 });
 
+test('doodle date fields use dotted dates and the standard picker format', () => {
+    const { context, elements } = setup();
+    const node = () => ({
+        children: [],
+        setAttribute() {},
+        addEventListener() {},
+        append(...children) { this.children.push(...children); },
+    });
+    elements.doodleDateInputs = node();
+    context.el = node;
+    let pickerInput;
+    context.addCompactDatePicker = input => { pickerInput = input; };
+    vm.runInContext("addDoodleDate('2030-07-02')", context);
+    const input = elements.doodleDateInputs.children[0].children[0];
+    assert.equal(input.value, '2030.07.02');
+    assert.equal(input.placeholder, 'YYYY.MM.DD');
+    assert.equal(input.maxLength, 10);
+    assert.equal(pickerInput, input);
+});
+
 test('members can change or remove their choice for each date until closing', async () => {
     const { context, calls } = setup();
     vm.runInContext("currentUser.admin = false; doodles = [{id:'poll', result:'voting'}]", context);
