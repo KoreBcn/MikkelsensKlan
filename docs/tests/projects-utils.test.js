@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { rankIdeas, formatVoters, parseIdeaForm, formatBudget } = require('../projects-utils.js');
+const { rankIdeas, formatVoters, parseIdeaForm, formatBudget, formatDateTime } = require('../projects-utils.js');
 
 const idea = (id, insert_time) => ({ id, insert_time });
 
@@ -33,14 +33,19 @@ test('parseIdeaForm requires a title and validates optional budget and date', ()
     assert.match(parseIdeaForm({ title: '  ' }).error, /titel/);
     assert.match(parseIdeaForm({ title: 'x', budget: '-5' }).error, /[Bb]udget/);
     assert.match(parseIdeaForm({ title: 'x', budget: 'abc' }).error, /[Bb]udget/);
-    assert.match(parseIdeaForm({ title: 'x', startDate: '20261301' }).error, /YYYYMMdd/);
-    assert.deepEqual(parseIdeaForm({ title: ' Cabin ', budget: '1500,50', startDate: '20270601', timeRequired: ' 2 weeks ', comments: 'Nice' }).value, {
+    assert.match(parseIdeaForm({ title: 'x', startDate: '2026.13.01' }).error, /YYYY\.MM\.DD/);
+    assert.deepEqual(parseIdeaForm({ title: ' Cabin ', budget: '1500,50', startDate: '2027.06.01', timeRequired: ' 2 weeks ', comments: 'Nice' }).value, {
         title: 'Cabin', comments: 'Nice', estimated_budget: 1500.5, estimated_start_date: '2027-06-01', time_required: '2 weeks', status: 'Idea',
     });
     assert.deepEqual(parseIdeaForm({ title: 'Minimal', status: 'Planning' }).value, {
         title: 'Minimal', comments: '', estimated_budget: null, estimated_start_date: null, time_required: '', status: 'Planning',
     });
     assert.match(parseIdeaForm({ title: 'x', status: 'Dreaming' }).error, /status/);
+});
+
+test('project timestamps use dotted dates and local time', () => {
+    assert.equal(formatDateTime(new Date(2027, 0, 2, 3, 4)), '2027.01.02 03:04');
+    assert.equal(formatDateTime('invalid'), '');
 });
 
 test('formatBudget leaves empty values blank', () => {

@@ -36,7 +36,7 @@ test('calendar selection rejects blocked event dates and ranges but allows other
     assert.equal(vm.runInContext('selection.start', context), '2099-07-05');
 });
 
-test('date picker navigates months and writes a compact date to its input', () => {
+test('date picker navigates months and writes a formatted date to its input', () => {
     const node = (tag, className = '', text = '') => ({
         tag, className, textContent: text, children: [], attributes: {}, handlers: {}, style: {}, hidden: false,
         classList: { toggle() {} },
@@ -56,7 +56,7 @@ test('date picker navigates months and writes a compact date to its input', () =
     });
     const descendants = element => element.children.flatMap(child => [child, ...descendants(child)]);
     const input = node('input');
-    input.value = '20270103';
+    input.value = '2027.01.03';
     input.labels = [{ textContent: 'Fra' }];
     input.before = wrapper => { input.wrapper = wrapper; };
     const context = vm.createContext({
@@ -71,8 +71,13 @@ test('date picker navigates months and writes a compact date to its input', () =
     assert.equal(descendants(panel).find(item => item.className === 'calendar-week-number').textContent, '53');
     descendants(panel).find(item => item.attributes['aria-label'] === 'Næste måned').handlers.click();
     assert.equal(panel.children[0].children[1].textContent, 'februar 2027');
-    descendants(panel).find(item => item.attributes['aria-label'] === '20270203').handlers.click();
-    assert.equal(input.value, '20270203');
+    descendants(panel).find(item => item.attributes['aria-label'] === '2027.02.03').handlers.click();
+    assert.equal(input.value, '2027.02.03');
     assert.equal(panel.hidden, true);
     assert.equal(button.attributes['aria-expanded'], 'false');
+    context.addCompactDatePicker(input, calendar.formatCompactDate);
+    const [, doodleButton, doodlePanel] = input.wrapper.children;
+    doodleButton.handlers.click();
+    descendants(doodlePanel).find(item => item.attributes['aria-label'] === '20270204').handlers.click();
+    assert.equal(input.value, '20270204');
 });

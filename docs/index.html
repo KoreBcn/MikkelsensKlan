@@ -210,11 +210,11 @@
             <div class="form-grid">
                 <div class="form-group">
                     <label for="bookingStart">Fra</label>
-                    <input id="bookingStart" type="text" inputmode="numeric" placeholder="YYYYMMdd" maxlength="8" autocomplete="off" required>
+                    <input id="bookingStart" type="text" placeholder="YYYY.MM.DD" maxlength="10" autocomplete="off" required>
                 </div>
                 <div class="form-group">
                     <label for="bookingEnd">Til</label>
-                    <input id="bookingEnd" type="text" inputmode="numeric" placeholder="YYYYMMdd" maxlength="8" autocomplete="off" required>
+                    <input id="bookingEnd" type="text" placeholder="YYYY.MM.DD" maxlength="10" autocomplete="off" required>
                 </div>
                 <div class="form-group form-group-full">
                     <label for="bookingComment">Kommentar</label>
@@ -239,8 +239,8 @@
             <div class="form-grid">
                 <div class="form-group form-group-full"><label for="eventTitle">Titel</label><input id="eventTitle" maxlength="120" required></div>
                 <div class="form-group form-group-full"><label for="eventDescription">Beskrivelse</label><textarea id="eventDescription" rows="3" maxlength="2000"></textarea></div>
-                <div class="form-group"><label for="eventStart">Fra</label><input id="eventStart" type="text" inputmode="numeric" placeholder="YYYYMMdd" maxlength="8" required></div>
-                <div class="form-group"><label for="eventEnd">Til</label><input id="eventEnd" type="text" inputmode="numeric" placeholder="YYYYMMdd" maxlength="8" required></div>
+                <div class="form-group"><label for="eventStart">Fra</label><input id="eventStart" type="text" placeholder="YYYY.MM.DD" maxlength="10" required></div>
+                <div class="form-group"><label for="eventEnd">Til</label><input id="eventEnd" type="text" placeholder="YYYY.MM.DD" maxlength="10" required></div>
             </div>
             <label class="event-overlap-option"><input id="eventAllowOverlap" type="checkbox" checked> Tillad bookinger på begivenhedens datoer</label>
             <p class="empty-note">Hvis dette fravælges, må begivenheden ikke overlappe en eksisterende booking, og ingen kan booke på dens datoer.</p>
@@ -357,7 +357,7 @@
                 </div>
                 <div class="form-group">
                     <label for="ideaFormStart">Forventet start</label>
-                    <input id="ideaFormStart" type="text" inputmode="numeric" placeholder="YYYYMMdd" maxlength="8" autocomplete="off">
+                    <input id="ideaFormStart" type="text" placeholder="YYYY.MM.DD" maxlength="10" autocomplete="off">
                 </div>
                 <div class="form-group form-group-full">
                     <label for="ideaFormTime">Forventet tidsforbrug</label>
@@ -404,7 +404,7 @@
             <div class="form-grid">
                 <div class="form-group form-group-full"><label for="initiativeName">Titel</label><input id="initiativeName" maxlength="120" required></div>
                 <div class="form-group form-group-full"><label for="initiativeText">Beskrivelse</label><textarea id="initiativeText" rows="3" maxlength="2000"></textarea></div>
-                <div class="form-group"><label for="initiativeDeadline">Fristdato (dansk tid)</label><input id="initiativeDeadline" type="text" inputmode="numeric" placeholder="YYYYMMdd" maxlength="8" required></div>
+                <div class="form-group"><label for="initiativeDeadline">Fristdato (dansk tid)</label><input id="initiativeDeadline" type="text" placeholder="YYYY.MM.DD" maxlength="10" required></div>
                 <div class="form-group"><label for="initiativeDeadlineTime">Fristtidspunkt (dansk tid)</label><input id="initiativeDeadlineTime" type="time" required><small>Ved skift til vintertid bruges det sidste af de to ens tidspunkter.</small></div>
             </div>
             <p class="form-error" id="initiativeFormError" role="alert"></p>

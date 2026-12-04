@@ -8,11 +8,14 @@ const {
 
 const active = (id, start, end) => ({ id, status: 'active', start_date: start, end_date: end });
 
-test('compact dates round-trip to ISO storage and reject malformed dates', () => {
-    const { formatDisplayDate, parseDisplayDate } = require('../calendar-utils.js');
-    assert.equal(formatDisplayDate('2028-02-29'), '20280229');
+test('display dates round-trip to ISO storage and reject malformed dates', () => {
+    const { formatDisplayDate, formatCompactDate, parseDisplayDate } = require('../calendar-utils.js');
+    assert.equal(formatDisplayDate('2028-02-29'), '2028.02.29');
+    assert.equal(formatDisplayDate(''), '');
+    assert.equal(formatCompactDate('2028-02-29'), '20280229');
+    assert.equal(parseDisplayDate('2028.02.29'), '2028-02-29');
     assert.equal(parseDisplayDate('20280229'), '2028-02-29');
-    for (const value of ['20290229', '2028-02-29', '20281301', '2028022', '00000101', '']) {
+    for (const value of ['2029.02.29', '20290229', '2028-02-29', '2028.0229', '2028.13.01', '2028022', '00000101', '']) {
         assert.equal(parseDisplayDate(value), null);
     }
 });
@@ -77,8 +80,8 @@ test('doodle dates use abbreviated Danish dates without time zone shifts', () =>
 
 test('validateBookingDates enforces format, order and the future-only rule when requested', () => {
     const opts = { today: '2026-12-03', requireFuture: true };
-    assert.match(validateBookingDates('12/10/2026', '2026-12-11', opts), /YYYYMMdd/);
-    assert.match(validateBookingDates('2026-02-30', '2026-03-01', opts), /YYYYMMdd/);
+    assert.match(validateBookingDates('12/10/2026', '2026-12-11', opts), /YYYY\.MM\.DD/);
+    assert.match(validateBookingDates('2026-02-30', '2026-03-01', opts), /YYYY\.MM\.DD/);
     assert.match(validateBookingDates('2026-12-11', '2026-12-10', opts), /før/);
     assert.match(validateBookingDates('2026-12-02', '2026-12-04', opts), /fortiden/);
     assert.equal(validateBookingDates('2026-12-02', '2026-12-04', { ...opts, requireFuture: false }), '');
