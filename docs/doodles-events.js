@@ -73,7 +73,7 @@ function renderDoodles() {
         const item = el('li', 'doodle-card');
         item.append(el('h3', '', poll.title));
         if (poll.description) item.append(el('p', '', poll.description));
-        item.append(el('p', 'idea-author', `Frist: ${danishDateTime(poll.deadline, formatCompactDate)} · ${poll.result === 'voting' ? 'Afstemning' : 'Afsluttet'}`));
+        item.append(el('p', 'idea-author', `Frist: ${danishDateTime(poll.deadline)} · ${poll.result === 'voting' ? 'Afstemning' : 'Afsluttet'}`));
         const grid = renderDoodleGrid(poll);
         item.append(grid);
         if (isAdminUser(currentUser) || poll.user_id === currentUser.id) {
@@ -156,7 +156,7 @@ function renderDoodleGrid(poll) {
                     button.disabled = doodleBusy;
                     button.classList.toggle('voted', selected);
                     button.setAttribute('aria-pressed', String(selected));
-                    button.setAttribute('aria-label', `${choice.label}, ${formatCompactDate(option.date)}, ${poll.title}`);
+                    button.setAttribute('aria-label', `${choice.label}, ${formatDisplayDate(option.date)}, ${poll.title}`);
                     button.title = choice.label;
                     button.addEventListener('click', () => {
                         doodleScrollPositions.set(poll.id, wrapper.scrollLeft);
@@ -202,10 +202,10 @@ function addDoodleDate(value = '') {
     const input = el('input', 'doodle-date-input');
     input.type = 'text';
     input.inputMode = 'numeric';
-    input.placeholder = 'YYYYMMdd';
-    input.maxLength = 8;
+    input.placeholder = 'YYYY.MM.DD';
+    input.maxLength = 10;
     input.required = true;
-    input.value = formatCompactDate(value);
+    input.value = formatDisplayDate(value);
     input.setAttribute('aria-label', 'Foreslået dato');
     const remove = el('button', 'icon-btn', '✕');
     remove.type = 'button';
@@ -213,7 +213,7 @@ function addDoodleDate(value = '') {
     remove.addEventListener('click', () => row.remove());
     row.append(input, remove);
     $('doodleDateInputs').append(row);
-    addCompactDatePicker(input, formatCompactDate);
+    addCompactDatePicker(input);
 }
 
 function openDoodleForm(poll = null) {
@@ -227,7 +227,7 @@ function openDoodleForm(poll = null) {
         $('doodleTitle').value = poll.title;
         $('doodleDescription').value = poll.description;
         const deadline = copenhagenInput(poll.deadline);
-        $('doodleDeadline').value = formatCompactDate(deadline.slice(0, 10));
+        $('doodleDeadline').value = formatDisplayDate(deadline.slice(0, 10));
         $('doodleDeadlineTime').value = deadline.slice(11);
         for (const option of doodleDates.filter(date => date.doodle_id === poll.id)) addDoodleDate(option.date);
     } else {

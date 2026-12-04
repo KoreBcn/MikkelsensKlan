@@ -136,6 +136,23 @@ create policy initiatives_delete on public.initiatives for delete to authenticat
 
 drop policy if exists initiative_votes_read on public.initiative_votes;
 create policy initiative_votes_read on public.initiative_votes for select to authenticated using (true);
+
+-- Return display names, not authentication records or email addresses.
+create or replace function public.initiative_voters()
+returns table (initiative_id uuid, user_id uuid, choice smallint, voter_name text)
+language sql stable security definer set search_path = '' as $$
+    select v.initiative_id, v.user_id, v.choice,
+        coalesce(nullif(btrim(u.raw_user_meta_data ->> 'display_name'), ''),
+                 nullif(btrim(u.raw_user_meta_data ->> 'name'), ''),
+                 nullif(split_part(u.email, '@', 1), ''), 'Ukendt')
+    from public.initiative_votes v
+    join auth.users u on u.id = v.user_id
+    where auth.uid() is not null
+    order by v.insert_time, v.user_id
+$$;
+revoke all on function public.initiative_voters() from public, anon;
+grant execute on function public.initiative_voters() to authenticated;
+
 drop policy if exists initiative_votes_insert on public.initiative_votes;
 create policy initiative_votes_insert on public.initiative_votes for insert to authenticated
     with check (user_id = auth.uid() and exists (

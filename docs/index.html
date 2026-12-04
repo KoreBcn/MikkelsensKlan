@@ -11,16 +11,16 @@
     <link rel="icon" href="icons/logo.svg?v=2" type="image/svg+xml">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=2">
     <title>Ask Yggdrasil</title>
-    <link rel="stylesheet" href="styles.css?v=19">
+    <link rel="stylesheet" href="styles.css?v=20">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js"></script>
     <script src="calendar-utils.js?v=7" defer></script>
     <script src="projects-utils.js?v=5" defer></script>
     <script src="community-utils.js?v=2" defer></script>
-    <script src="app.js?v=14" defer></script>
+    <script src="app.js?v=15" defer></script>
     <script src="projects.js?v=11" defer></script>
-    <script src="community.js?v=5" defer></script>
-    <script src="doodles-events.js?v=7" defer></script>
+    <script src="community.js?v=6" defer></script>
+    <script src="doodles-events.js?v=8" defer></script>
 </head>
 <body>
 <svg aria-hidden="true" class="svg-definitions" xmlns="http://www.w3.org/2000/svg">
@@ -96,7 +96,7 @@
         <h2 id="monthTitle" aria-live="polite"></h2>
         <button class="icon-btn" id="nextMonth" type="button" aria-label="Næste måned" title="Næste måned">›</button>
         <button class="today-btn" id="todayBtn" type="button" aria-label="Gå til i dag" title="Gå til i dag">I dag</button>
-        <button class="icon-btn tab-help" data-help="calendar" type="button" aria-label="Om kalenderen" title="Om kalenderen">?</button>
+        <button class="icon-btn tab-help" data-help="calendar" type="button" aria-label="Om kalenderen" title="Om kalenderen">ⓘ</button>
     </div>
 
     <div class="calendar-event-toolbar"><button id="newEventBtn" class="today-btn" type="button" hidden>Opret begivenhed</button></div>
@@ -122,7 +122,7 @@
             <button class="btn-primary btn-with-icon" id="newIdeaBtn" type="button" aria-label="Tilføj en idé" title="Tilføj en idé">
                 <span aria-hidden="true">＋</span> Ny idé
             </button>
-            <button class="icon-btn" id="helpBtn" type="button" aria-label="Sådan fungerer rangering og status" title="Sådan fungerer rangering og status">?</button>
+            <button class="icon-btn" id="helpBtn" type="button" aria-label="Sådan fungerer rangering og status" title="Sådan fungerer rangering og status">ⓘ</button>
         </div>
     </div>
     <div class="subtabs" role="tablist">
@@ -138,13 +138,12 @@
 <section id="initiativesTab" class="tab-panel" hidden>
     <div class="calendar-toolbar">
         <h2 class="projects-title">Initiativer</h2>
-        <div class="toolbar-actions"><button id="newInitiativeBtn" class="btn-primary" type="button">Nyt initiativ</button><button class="icon-btn tab-help" data-help="initiatives" type="button" aria-label="Om initiativer" title="Om initiativer">?</button></div>
+        <div class="toolbar-actions"><button id="newInitiativeBtn" class="btn-primary" type="button">Nyt initiativ</button><button class="icon-btn tab-help" data-help="initiatives" type="button" aria-label="Om initiativer" title="Om initiativer">ⓘ</button></div>
     </div>
     <div class="subtabs" aria-label="Initiativer">
         <button id="initiativeVotingTab" class="subtab-btn active" type="button">Afstemning</button>
         <button id="initiativeClosedTab" class="subtab-btn" type="button">Afsluttede</button>
     </div>
-    <p class="empty-note">Initiativer godkendes, når flere stemmer for end imod. Ved stemmelighed eller ingen stemmer afvises de.</p>
     <ul class="idea-list" id="initiativeList"></ul>
     <p class="empty-note" id="initiativeEmpty" hidden>Ingen initiativer her endnu.</p>
 </section>
@@ -152,13 +151,12 @@
 <section id="doodlesTab" class="tab-panel" hidden>
     <div class="calendar-toolbar">
         <h2 class="projects-title">Doodles</h2>
-        <div class="toolbar-actions"><button id="newDoodleBtn" class="btn-primary" type="button" hidden>Ny afstemning</button><button class="icon-btn tab-help" data-help="doodles" type="button" aria-label="Om doodles" title="Om doodles">?</button></div>
+        <div class="toolbar-actions"><button id="newDoodleBtn" class="btn-primary" type="button" hidden>Ny afstemning</button><button class="icon-btn tab-help" data-help="doodles" type="button" aria-label="Om doodles" title="Om doodles">ⓘ</button></div>
     </div>
     <div class="subtabs" aria-label="Doodles">
         <button id="doodleVotingTab" class="subtab-btn active" type="button">Afstemning</button>
         <button id="doodleCompletedTab" class="subtab-btn" type="button">Afsluttede</button>
     </div>
-    <p class="empty-note">Vælg kan, måske eller kan ikke for hver dato. Tryk på dit valg igen for at fjerne det.</p>
     <p id="doodleStatus" class="empty-note" role="status" aria-live="polite"></p>
     <ul class="idea-list" id="doodleList"></ul>
     <p class="empty-note" id="doodleEmpty" hidden>Ingen afstemninger her endnu.</p>
@@ -167,7 +165,7 @@
 <section id="postsTab" class="tab-panel" hidden>
     <div class="calendar-toolbar">
         <h2 class="projects-title">Opslag</h2>
-        <div class="toolbar-actions"><button id="newPostBtn" class="btn-primary" type="button">Nyt opslag</button><button class="icon-btn tab-help" data-help="posts" type="button" aria-label="Om opslag" title="Om opslag">?</button></div>
+        <div class="toolbar-actions"><button id="newPostBtn" class="btn-primary" type="button">Nyt opslag</button><button class="icon-btn tab-help" data-help="posts" type="button" aria-label="Om opslag" title="Om opslag">ⓘ</button></div>
     </div>
     <div class="posts-layout">
         <aside class="posts-calendar" aria-label="Opslagskalender">
@@ -255,8 +253,8 @@
         <form id="doodleForm">
             <div class="form-group"><label for="doodleTitle">Titel</label><input id="doodleTitle" maxlength="120" required></div>
             <div class="form-group"><label for="doodleDescription">Beskrivelse</label><textarea id="doodleDescription" rows="3" maxlength="2000"></textarea></div>
-            <div class="form-group"><label for="doodleDeadline">Fristdato (dansk tid)</label><input id="doodleDeadline" type="text" inputmode="numeric" placeholder="YYYYMMdd" maxlength="8" required></div>
-            <div class="form-group"><label for="doodleDeadlineTime">Fristtidspunkt (dansk tid)</label><input id="doodleDeadlineTime" type="time" required><small>Ved skift til vintertid bruges det sidste af de to ens tidspunkter.</small></div>
+            <div class="form-group"><label for="doodleDeadline">Fristdato</label><input id="doodleDeadline" type="text" inputmode="numeric" placeholder="YYYY.MM.DD" maxlength="10" required></div>
+            <div class="form-group"><label for="doodleDeadlineTime">Fristtidspunkt</label><input id="doodleDeadlineTime" type="time" required></div>
             <fieldset class="doodle-dates-fieldset"><legend>Datoer</legend><div id="doodleDateInputs"></div><button id="addDoodleDate" class="today-btn" type="button">Tilføj dato</button></fieldset>
             <p id="doodleFormError" class="form-error" role="alert"></p>
             <div class="modal-actions"><button id="doodleSave" class="btn-primary" type="submit">Opret</button></div>

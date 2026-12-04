@@ -457,7 +457,7 @@ function switchTab(tab) {
 
 function bindUi() {
     for (const id of ['bookingStart', 'bookingEnd', 'eventStart', 'eventEnd', 'ideaFormStart', 'initiativeDeadline']) addCompactDatePicker($(id));
-    addCompactDatePicker($('doodleDeadline'), formatCompactDate);
+    addCompactDatePicker($('doodleDeadline'));
     $('prevMonth').addEventListener('click', () => shiftMonth(-1));
     $('nextMonth').addEventListener('click', () => shiftMonth(1));
     $('todayBtn').addEventListener('click', goToToday);

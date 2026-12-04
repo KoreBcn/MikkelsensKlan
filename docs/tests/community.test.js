@@ -84,6 +84,35 @@ test('list buttons show each count and vote without opening the initiative', asy
     assert.equal(context.closedButton.disabled, true);
 });
 
+test('initiative list shows voter names separately for and against each initiative', () => {
+    const { context } = setup();
+    const node = (tag, className = '', text = '') => ({
+        tag, className, text, children: [],
+        classList: { toggle() {} },
+        setAttribute() {},
+        addEventListener() {},
+        append(...children) { this.children.push(...children); },
+        replaceChildren() { this.children = []; },
+    });
+    const elements = { initiativeList: node('ul'), initiativeEmpty: node('p') };
+    context.$ = id => elements[id];
+    context.el = node;
+    context.danishDateTime = () => '2030.07.01 12:00';
+    vm.runInContext(`
+        initiatives = [{ id: 'proposal', title: 'Test', author_name: 'Bo', result: 'voting', positive_votes: 1, negative_votes: 1 }];
+        initiativeVotes = [
+            { initiative_id: 'proposal', user_id: 'a', choice: 1, voter_name: 'Anna' },
+            { initiative_id: 'proposal', user_id: 'b', choice: -1, voter_name: 'Bo' },
+            { initiative_id: 'other', user_id: 'c', choice: 1, voter_name: 'Carl' },
+        ];
+        renderInitiatives();
+    `, context);
+    const text = elements.initiativeList.children[0].children[0].children[0];
+    assert.equal(text.children[3].text, 'For: Anna · Imod: Bo');
+    assert.equal(vm.runInContext("initiativeVoterSummary('other')", context), 'For: Carl · Imod: Ingen');
+    assert.equal(vm.runInContext("initiativeVoterSummary('empty')", context), 'For: Ingen · Imod: Ingen');
+});
+
 test('initiative forms save only the title, description and deadline', async () => {
     const { context, calls } = setup();
     const elements = {

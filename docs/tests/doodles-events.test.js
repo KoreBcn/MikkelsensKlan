@@ -12,9 +12,9 @@ function setup() {
     const elements = {
         doodleTitle: { value: 'Planlægning' },
         doodleDescription: { value: 'Vælg en dato' },
-        doodleDeadline: { value: '20300701' },
+        doodleDeadline: { value: '2030.07.01' },
         doodleDeadlineTime: { value: '12:00' },
-        doodleDateInputs: { querySelectorAll: () => [{ value: '20300702' }, { value: '20300703' }] },
+        doodleDateInputs: { querySelectorAll: () => [{ value: '2030.07.02' }, { value: '2030.07.03' }] },
         doodleFormError: { textContent: '' },
         doodleStatus: { textContent: '' },
         eventTitle: { value: 'Fælles arbejde' },
@@ -123,12 +123,32 @@ test('editing fills the form with existing fields and date choices', () => {
     assert.equal(elements.doodleFormTitle.textContent, 'Rediger afstemning');
     assert.equal(elements.doodleTitle.value, 'Fest');
     assert.equal(elements.doodleDescription.value, 'Hej');
-    assert.equal(elements.doodleDeadline.value, '20300701');
+    assert.equal(elements.doodleDeadline.value, '2030.07.01');
     assert.equal(elements.doodleDeadlineTime.value, '12:00');
     assert.deepEqual(dates, ['2030-07-02', '2030-07-03']);
     assert.equal(elements.doodleSave.textContent, 'Gem');
     vm.runInContext("openDoodleForm({id:'other', user_id:'other'})", context);
     assert.equal(elements.doodleTitle.value, 'Fest');
+});
+
+test('doodle date fields use dotted dates and the standard picker format', () => {
+    const { context, elements } = setup();
+    const node = () => ({
+        children: [],
+        setAttribute() {},
+        addEventListener() {},
+        append(...children) { this.children.push(...children); },
+    });
+    elements.doodleDateInputs = node();
+    context.el = node;
+    let pickerInput;
+    context.addCompactDatePicker = input => { pickerInput = input; };
+    vm.runInContext("addDoodleDate('2030-07-02')", context);
+    const input = elements.doodleDateInputs.children[0].children[0];
+    assert.equal(input.value, '2030.07.02');
+    assert.equal(input.placeholder, 'YYYY.MM.DD');
+    assert.equal(input.maxLength, 10);
+    assert.equal(pickerInput, input);
 });
 
 test('members can change or remove their choice for each date until closing', async () => {
@@ -179,7 +199,7 @@ test('grid shows counts and individual votes, including maybe and closed polls',
     assert.equal(rows[1].children[0].text, 'Bo (dig)');
     const [yes, maybe] = rows[1].children[1].children[0].children;
     assert.equal(yes.attributes['aria-pressed'], 'false');
-    assert.equal(yes.attributes['aria-label'], 'Kan, 20300702, Fest');
+    assert.equal(yes.attributes['aria-label'], 'Kan, 2030.07.02, Fest');
     assert.equal(maybe.attributes['aria-pressed'], 'true');
     assert.equal(rows[2].children[0].text, 'Anna');
     assert.equal(rows[2].children[1].children[0].attributes['aria-label'], 'Kan');

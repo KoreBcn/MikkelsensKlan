@@ -162,7 +162,7 @@ function resetCommunity() {
 async function loadInitiatives() {
     const [result, votes, comments] = await Promise.all([
         supabaseClient.from('initiative_results').select('*').order('insert_time', { ascending: false }),
-        supabaseClient.from('initiative_votes').select('initiative_id, user_id, choice'),
+        supabaseClient.rpc('initiative_voters'),
         supabaseClient.from('initiative_comments').select('*').order('insert_time', { ascending: true }),
     ]);
     const error = result.error || votes.error || comments.error;
@@ -202,12 +202,20 @@ function renderInitiatives() {
         const text = el('span', 'idea-text');
         text.append(el('strong', 'idea-name', item.title),
             el('span', 'idea-author', `af ${item.author_name} · ${initiativeStatus[item.result]}`),
-            el('span', 'idea-author', `Frist: ${danishDateTime(item.deadline)}`));
+            el('span', 'idea-author', `Frist: ${danishDateTime(item.deadline)}`),
+            el('span', 'idea-author initiative-voter-summary', initiativeVoterSummary(item.id)));
         card.append(text);
         card.addEventListener('click', () => openInitiativeDetails(item.id));
         li.append(card, initiativeVoteButton(item, 1), initiativeVoteButton(item, -1));
         list.append(li);
     }
+}
+
+function initiativeVoterSummary(id) {
+    const names = choice => initiativeVotes
+        .filter(vote => vote.initiative_id === id && vote.choice === choice)
+        .map(vote => vote.voter_name || 'Ukendt').join(', ') || 'Ingen';
+    return `For: ${names(1)} · Imod: ${names(-1)}`;
 }
 
 function initiativeVoteButton(item, choice) {
@@ -265,7 +273,7 @@ function renderInitiativeDetails() {
     $('initiativeTitle').textContent = item.title;
     $('initiativeMeta').textContent = `af ${item.author_name} · ${initiativeStatus[item.result]} · Frist: ${danishDateTime(item.deadline)}`;
     $('initiativeDescription').textContent = item.comments;
-    $('initiativeResult').textContent = `For: ${item.positive_votes} · Imod: ${item.negative_votes}`;
+    $('initiativeResult').textContent = `For: ${item.positive_votes} · Imod: ${item.negative_votes} — ${initiativeVoterSummary(item.id)}`;
     $('initiativeVoteActions').hidden = item.result !== 'voting';
     const ownVote = initiativeVotes.find(vote => vote.initiative_id === item.id && vote.user_id === currentUser.id);
     for (const [id, choice] of [['initiativeYes', 1], ['initiativeNo', -1]]) {
@@ -436,6 +444,7 @@ function renderPosts() {
         .format(new Date(Date.UTC(postYear, postMonth, 1)));
     $('postsMonthTitle').textContent = title;
     $('postsHeading').textContent = postDay ? formatDisplayDate(postDay) : title;
+    $('postsHeading').classList.toggle('month-heading', !postDay);
     $('postsShowMonth').hidden = !postDay;
     const monthPosts = posts.filter(post => copenhagenDate(post.insert_time).startsWith(monthKey));
     const visible = monthPosts.filter(post => !postDay || copenhagenDate(post.insert_time) === postDay);
