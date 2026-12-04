@@ -624,7 +624,6 @@ document.addEventListener('DOMContentLoaded', () => {
     $('postClose').addEventListener('click', closePostDetails);
     $('postFormClose').addEventListener('click', () => closeCommunityModal('postFormModal'));
     $('postsPrevMonth').addEventListener('click', () => shiftPostMonth(-1));
-    $('postsNextMonth').addEventListener('click', () => shiftPostMonth(1));
     $('postsShowMonth').addEventListener('click', () => { postDay = null; renderPosts(); });
     $('postsCalendarToggle').addEventListener('click', () => {
         const button = $('postsCalendarToggle');

@@ -174,7 +174,6 @@
             <div class="calendar-toolbar">
                 <button id="postsPrevMonth" class="icon-btn" type="button" aria-label="Forrige måned">‹</button>
                 <h2 id="postsMonthTitle"></h2>
-                <button id="postsNextMonth" class="icon-btn" type="button" aria-label="Næste måned">›</button>
                 <button id="postsCalendarToggle" class="icon-btn posts-calendar-toggle" type="button" aria-label="Vis kalender" aria-controls="postsCalendar" aria-expanded="false">⌄</button>
             </div>
             <div id="postsCalendar" class="posts-calendar-grid"></div>
@@ -404,8 +403,8 @@
             <div class="form-grid">
                 <div class="form-group form-group-full"><label for="initiativeName">Titel</label><input id="initiativeName" maxlength="120" required></div>
                 <div class="form-group form-group-full"><label for="initiativeText">Beskrivelse</label><textarea id="initiativeText" rows="3" maxlength="2000"></textarea></div>
-                <div class="form-group"><label for="initiativeDeadline">Fristdato (dansk tid)</label><input id="initiativeDeadline" type="text" placeholder="YYYY.MM.DD" maxlength="10" required></div>
-                <div class="form-group"><label for="initiativeDeadlineTime">Fristtidspunkt (dansk tid)</label><input id="initiativeDeadlineTime" type="time" required><small>Ved skift til vintertid bruges det sidste af de to ens tidspunkter.</small></div>
+                <div class="form-group"><label for="initiativeDeadline">Fristdato</label><input id="initiativeDeadline" type="text" placeholder="YYYY.MM.DD" maxlength="10" required></div>
+                <div class="form-group"><label for="initiativeDeadlineTime">Fristtidspunkt</label><input id="initiativeDeadlineTime" type="time" required></div>
             </div>
             <p class="form-error" id="initiativeFormError" role="alert"></p>
             <div class="modal-actions"><button class="btn-primary" type="submit">Gem</button></div>
