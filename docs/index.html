@@ -11,15 +11,15 @@
     <link rel="icon" href="icons/logo.svg?v=2" type="image/svg+xml">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=2">
     <title>Ask Yggdrasil</title>
-    <link rel="stylesheet" href="styles.css?v=20">
+    <link rel="stylesheet" href="styles.css?v=23">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js"></script>
     <script src="calendar-utils.js?v=7" defer></script>
     <script src="projects-utils.js?v=5" defer></script>
-    <script src="community-utils.js?v=2" defer></script>
+    <script src="community-utils.js?v=3" defer></script>
     <script src="app.js?v=15" defer></script>
     <script src="projects.js?v=11" defer></script>
-    <script src="community.js?v=6" defer></script>
+    <script src="community.js?v=7" defer></script>
     <script src="doodles-events.js?v=8" defer></script>
 </head>
 <body>
@@ -172,6 +172,7 @@
             <div class="calendar-toolbar">
                 <button id="postsPrevMonth" class="icon-btn" type="button" aria-label="Forrige måned">‹</button>
                 <h2 id="postsMonthTitle"></h2>
+                <button id="postsNextMonth" class="icon-btn" type="button" aria-label="Næste måned">›</button>
                 <button id="postsCalendarToggle" class="icon-btn posts-calendar-toggle" type="button" aria-label="Vis kalender" aria-controls="postsCalendar" aria-expanded="false">⌄</button>
             </div>
             <div id="postsCalendar" class="posts-calendar-grid"></div>
@@ -253,8 +254,10 @@
         <form id="doodleForm">
             <div class="form-group"><label for="doodleTitle">Titel</label><input id="doodleTitle" maxlength="120" required></div>
             <div class="form-group"><label for="doodleDescription">Beskrivelse</label><textarea id="doodleDescription" rows="3" maxlength="2000"></textarea></div>
+            <div class="deadline-row">
             <div class="form-group"><label for="doodleDeadline">Fristdato</label><input id="doodleDeadline" type="text" inputmode="numeric" placeholder="YYYY.MM.DD" maxlength="10" required></div>
             <div class="form-group"><label for="doodleDeadlineTime">Fristtidspunkt</label><input id="doodleDeadlineTime" type="time" required></div>
+            </div>
             <fieldset class="doodle-dates-fieldset"><legend>Datoer</legend><div id="doodleDateInputs"></div><button id="addDoodleDate" class="today-btn" type="button">Tilføj dato</button></fieldset>
             <p id="doodleFormError" class="form-error" role="alert"></p>
             <div class="modal-actions"><button id="doodleSave" class="btn-primary" type="submit">Opret</button></div>
@@ -414,7 +417,7 @@
     <div class="modal modal-tall" role="dialog" aria-modal="true" aria-labelledby="postTitle">
         <div class="modal-header"><h2 id="postTitle">Opslag</h2><button class="modal-close" id="postClose" type="button" aria-label="Luk">✕</button></div>
         <p id="postMeta" class="booking-owner"></p>
-        <p id="postBody" class="idea-description"></p>
+        <div id="postBody" class="idea-description post-rich"></div>
         <div id="postPhotos" class="comment-photos"></div>
         <div class="initiative-management">
             <button id="postEdit" class="icon-btn" type="button" aria-label="Rediger opslag" title="Rediger opslag" hidden><svg aria-hidden="true"><use href="#icon-edit"></use></svg></button>
@@ -435,10 +438,16 @@
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="postFormTitle">
         <div class="modal-header"><h2 id="postFormTitle">Nyt opslag</h2><button class="modal-close" id="postFormClose" type="button" aria-label="Luk">✕</button></div>
         <form id="postForm">
-            <div class="form-group"><label for="postFormBody">Opslag</label><textarea id="postFormBody" rows="5" maxlength="5000" required placeholder="Skriv dit opslag"></textarea></div>
-            <div id="postFormPhotoSlot"></div>
+            <div class="form-group"><label for="postFormBody">Opslag</label>
+                <div class="rich-toolbar" role="toolbar" aria-label="Formatering">
+                    <button type="button" class="rich-btn" data-format="title" aria-label="Overskrift" title="Overskrift">T</button>
+                    <button type="button" class="rich-btn" data-format="bold" aria-label="Fed" title="Fed"><b>B</b></button>
+                    <button type="button" class="rich-btn" data-format="italic" aria-label="Kursiv" title="Kursiv"><i>I</i></button>
+                    <button type="button" class="rich-btn" data-format="photo" aria-label="Indsæt billede i teksten" title="Indsæt billede i teksten">🖼</button>
+                </div>
+                <textarea id="postFormBody" rows="8" maxlength="5000" required placeholder="Skriv dit opslag"></textarea></div>
             <p class="form-error" id="postFormError" role="alert"></p>
-            <div class="modal-actions"><button class="btn-primary" type="submit">Gem</button></div>
+            <div class="modal-actions"><span id="postFormPhotoSlot" class="photo-slot"></span><button class="btn-primary" type="submit">Gem</button></div>
         </form>
     </div>
 </div>

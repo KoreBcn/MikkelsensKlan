@@ -62,13 +62,15 @@ function validateCommunityPhotos(files) {
     return files.every(file => Object.hasOwn(photoTypes, file.type) && file.size > 0 && file.size <= photoLimit);
 }
 
-async function uploadCommunityPhotos(folder, files) {
+async function uploadCommunityPhotos(folder, files, ordered = false) {
     let failed = 0;
-    for (const file of files) {
+    // Ordered names make the Nth attached photo match the [[foto N]] placeholder in a post.
+    const stamp = Date.now().toString(36).padStart(9, '0');
+    for (const [index, file] of files.entries()) {
         try {
             const random = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
             const { error } = await supabaseClient.storage.from('community-photos')
-                .upload(`${folder}/${random}.${photoTypes[file.type]}`, file, { contentType: file.type });
+                .upload(`${folder}/${ordered ? `${stamp}-${String(index).padStart(2, '0')}-` : ''}${random}.${photoTypes[file.type]}`, file, { contentType: file.type });
             if (error) failed++;
         } catch (error) {
             failed++;
@@ -98,16 +100,17 @@ async function removeCommunityPhotos(folders) {
     }
 }
 
-async function renderCommunityPhotos(folder, container) {
+async function renderCommunityPhotos(folder, container, slots = []) {
     try {
         const paths = await communityPhotoPaths(folder);
         if (!paths.length || !container.isConnected) return;
         const { data, error } = await supabaseClient.storage.from('community-photos').createSignedUrls(paths, 3600);
         if (error) throw new Error(error.message);
         if (!container.isConnected) return;
-        for (const photo of data) {
+        for (const [index, photo] of data.entries()) {
+            const target = slots[index] || container;
             if (photo.error || !photo.signedUrl) {
-                container.append(el('span', 'form-error', 'Billedet kunne ikke hentes.'));
+                target.append(el('span', 'form-error', 'Billedet kunne ikke hentes.'));
                 continue;
             }
             const link = el('a', 'comment-photo');
@@ -121,11 +124,31 @@ async function renderCommunityPhotos(folder, container) {
             image.referrerPolicy = 'no-referrer';
             image.addEventListener('error', () => link.replaceWith(el('span', 'form-error', 'Billedet kunne ikke hentes.')));
             link.append(image);
-            container.append(link);
+            target.append(link);
         }
     } catch (error) {
         if (container.isConnected) container.append(el('span', 'form-error', `Billeder kunne ikke hentes: ${error.message}`));
     }
+}
+
+function renderRichText(container, body) {
+    container.replaceChildren();
+    const slots = [];
+    for (const block of parsePostBody(body)) {
+        if (block.type === 'photo') {
+            const slot = el('div', 'comment-photos');
+            slots[block.index] = slot;
+            container.append(slot);
+            continue;
+        }
+        const node = el(block.type === 'title' ? 'h4' : 'p');
+        for (const part of block.parts) {
+            const piece = el(part.bold ? 'strong' : part.italic ? 'em' : 'span', '', part.text);
+            node.append(piece);
+        }
+        container.append(node);
+    }
+    return slots;
 }
 
 function openCommunityModal(id) {
@@ -443,6 +466,8 @@ function renderPosts() {
     const title = new Intl.DateTimeFormat('da-DK', { month: 'long', year: 'numeric', timeZone: 'UTC' })
         .format(new Date(Date.UTC(postYear, postMonth, 1)));
     $('postsMonthTitle').textContent = title;
+    const [nowYear, nowMonth] = copenhagenDate(Date.now()).split('-').map(Number);
+    $('postsNextMonth').disabled = postYear * 12 + postMonth >= nowYear * 12 + nowMonth - 1;
     $('postsHeading').textContent = postDay ? formatDisplayDate(postDay) : title;
     $('postsHeading').classList.toggle('month-heading', !postDay);
     $('postsShowMonth').hidden = !postDay;
@@ -459,10 +484,12 @@ function renderPosts() {
         const author = el('div', 'post-author');
         author.append(el('strong', '', post.author_name), el('time', 'post-time', danishDateTime(post.insert_time)));
         head.append(avatar, author);
-        card.append(head, el('p', 'post-card-body', post.body));
+        const bodyNode = el('div', 'post-card-body post-rich');
+        const slots = renderRichText(bodyNode, post.body);
+        card.append(head, bodyNode);
         const photos = el('div', 'comment-photos');
         card.append(photos);
-        renderCommunityPhotos(`posts/${post.id}/${post.id}`, photos);
+        renderCommunityPhotos(`posts/${post.id}/${post.id}`, photos, slots);
         const comments = postComments.filter(comment => comment.post_id === post.id);
         const actions = el('div', 'post-actions');
         const reply = iconButton('comment', `Svar på opslag (${comments.length})`, 'icon-btn post-reply');
@@ -526,6 +553,7 @@ function renderPosts() {
 }
 
 function shiftPostMonth(delta) {
+    if (delta > 0 && $('postsNextMonth').disabled) return;
     const date = new Date(Date.UTC(postYear, postMonth + delta, 1));
     postYear = date.getUTCFullYear();
     postMonth = date.getUTCMonth();
@@ -550,11 +578,11 @@ function renderPostDetails() {
     const post = posts.find(row => row.id === activePostId);
     if (!post) return;
     $('postMeta').textContent = `${post.author_name} · ${danishDateTime(post.insert_time)}`;
-    $('postBody').textContent = post.body;
+    const slots = renderRichText($('postBody'), post.body);
     $('postEdit').hidden = !canManageCommunity(post);
     $('postDelete').hidden = !canManageCommunity(post);
     $('postPhotos').replaceChildren();
-    renderCommunityPhotos(`posts/${post.id}/${post.id}`, $('postPhotos'));
+    renderCommunityPhotos(`posts/${post.id}/${post.id}`, $('postPhotos'), slots);
     renderCommunityComments('postComments', postComments.filter(comment => comment.post_id === post.id),
         'posts', post.id, deletePostComment);
 }
@@ -567,6 +595,37 @@ function openPostForm(post) {
     clearPhotoSelection('postForm');
     openCommunityModal('postFormModal');
     $('postFormBody').focus();
+}
+
+function formatPostBody(format) {
+    const area = $('postFormBody');
+    const { selectionStart: start, selectionEnd: end, value } = area;
+    const selected = value.slice(start, end);
+    let insert;
+    let caret;
+    if (format === 'photo') {
+        const used = [...value.matchAll(/\[\[foto (\d+)\]\]/g)].map(match => Number(match[1]));
+        const count = selectedCommunityPhotos('postForm').length;
+        let number = 1;
+        while (used.includes(number) && number <= count) number++;
+        if (used.includes(number)) number = Math.max(...used) + 1;
+        const before = start && value[start - 1] !== '\n' ? '\n' : '';
+        insert = `${before}[[foto ${number}]]\n`;
+        caret = start + insert.length;
+    } else if (format === 'title') {
+        const lineStart = value.lastIndexOf('\n', start - 1) + 1;
+        if (value.startsWith('# ', lineStart)) return area.focus();
+        area.setRangeText('# ', lineStart, lineStart, 'preserve');
+        area.focus();
+        return;
+    } else {
+        const mark = format === 'bold' ? '**' : '*';
+        insert = `${mark}${selected}${mark}`;
+        caret = selected ? start + insert.length : start + mark.length;
+    }
+    area.setRangeText(insert, start, end, 'end');
+    area.setSelectionRange(caret, caret);
+    area.focus();
 }
 
 async function submitPost(event) {
@@ -587,7 +646,7 @@ async function submitPost(event) {
         }
         closeCommunityModal('postFormModal');
         clearPhotoSelection('postForm');
-        await uploadCommunityPhotos(`posts/${result.data.id}/${result.data.id}`, files);
+        await uploadCommunityPhotos(`posts/${result.data.id}/${result.data.id}`, files, true);
         await loadPosts();
     } finally {
         communityBusy = false;
@@ -632,6 +691,10 @@ document.addEventListener('DOMContentLoaded', () => {
     $('postCommentForm').addEventListener('submit', event => submitCommunityComment(event, 'post'));
     $('postClose').addEventListener('click', closePostDetails);
     $('postFormClose').addEventListener('click', () => closeCommunityModal('postFormModal'));
+    for (const button of document.querySelectorAll('.rich-btn')) {
+        button.addEventListener('click', () => formatPostBody(button.dataset.format));
+    }
+    $('postsNextMonth').addEventListener('click', () => shiftPostMonth(1));
     $('postsPrevMonth').addEventListener('click', () => shiftPostMonth(-1));
     $('postsShowMonth').addEventListener('click', () => { postDay = null; renderPosts(); });
     $('postsCalendarToggle').addEventListener('click', () => {

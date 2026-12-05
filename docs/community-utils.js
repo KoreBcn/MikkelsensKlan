@@ -31,9 +31,42 @@ function danishDateTime(value, formatDate = formatDisplayDate) {
     return `${formatDate(local.slice(0, 10))} ${local.slice(11)}`;
 }
 
+// Post markup: "# Title" lines, **bold**, *italic* and [[foto N]] lines that place the Nth attached photo.
+function parseInlineMarkup(text) {
+    const parts = [];
+    const pattern = /\*\*(.+?)\*\*|\*(.+?)\*/g;
+    let last = 0;
+    for (const match of text.matchAll(pattern)) {
+        if (match.index > last) parts.push({ text: text.slice(last, match.index) });
+        parts.push(match[1] !== undefined ? { text: match[1], bold: true } : { text: match[2], italic: true });
+        last = match.index + match[0].length;
+    }
+    if (last < text.length) parts.push({ text: text.slice(last) });
+    return parts;
+}
+
+function parsePostBody(body) {
+    const blocks = [];
+    let lines = [];
+    const flush = () => {
+        const text = lines.join('\n').trim();
+        if (text) blocks.push({ type: 'text', parts: parseInlineMarkup(text) });
+        lines = [];
+    };
+    for (const line of String(body).split('\n')) {
+        const title = /^#\s+(.+)$/.exec(line.trim());
+        const photo = /^\[\[foto (\d+)\]\]$/.exec(line.trim());
+        if (title) { flush(); blocks.push({ type: 'title', parts: parseInlineMarkup(title[1]) }); }
+        else if (photo) { flush(); blocks.push({ type: 'photo', index: Number(photo[1]) - 1 }); }
+        else lines.push(line);
+    }
+    flush();
+    return blocks;
+}
+
 if (typeof module !== 'undefined') {
     const { isValidIsoDate: validator, formatDisplayDate: formatter } = require('./calendar-utils.js');
     global.isValidIsoDate = validator;
     global.formatDisplayDate = formatter;
-    module.exports = { copenhagenInput, copenhagenDate, copenhagenInstant, danishDateTime };
+    module.exports = { copenhagenInput, copenhagenDate, copenhagenInstant, danishDateTime, parseInlineMarkup, parsePostBody };
 }

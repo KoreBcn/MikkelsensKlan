@@ -150,7 +150,7 @@ test('posts show comments inline, retain collapsed state, and offer owner icon a
         append(...children) { this.children.push(...children); },
         replaceChildren() { this.children = []; },
     });
-    const elements = Object.fromEntries(['postsMonthTitle', 'postsHeading', 'postsShowMonth', 'postsEmpty', 'postsList', 'postsCalendar'].map(id => [id, node('div')]));
+    const elements = Object.fromEntries(['postsMonthTitle', 'postsNextMonth', 'postsHeading', 'postsShowMonth', 'postsEmpty', 'postsList', 'postsCalendar'].map(id => [id, node('div')]));
     context.$ = id => elements[id];
     context.el = node;
     context.iconButton = (icon, label) => { const button = node('button', icon); button.setAttribute('aria-label', label); return button; };
@@ -158,6 +158,7 @@ test('posts show comments inline, retain collapsed state, and offer owner icon a
     context.copenhagenDate = value => String(value).slice(0, 10);
     context.danishDateTime = value => value;
     context.formatDisplayDate = value => value.replace(/-/g, '');
+    context.parsePostBody = require('../community-utils.js').parsePostBody;
     context.monthGrid = require('../calendar-utils.js').monthGrid;
     context.isoWeekNumber = require('../calendar-utils.js').isoWeekNumber;
     vm.runInContext(`

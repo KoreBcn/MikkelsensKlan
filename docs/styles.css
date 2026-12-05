@@ -235,7 +235,7 @@ body:not(.calendar-active) .selection-bar { display: none; }
 .doodle-grid th, .doodle-grid td { padding: 0.5rem; border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); }
 .doodle-grid tr:last-child > * { border-bottom: 0; }
 .doodle-grid tr > :last-child { border-right: 0; }
-.doodle-grid th:first-child { position: sticky; left: 0; z-index: 1; width: 8rem; min-width: 8rem; max-width: 8rem; background: var(--card-bg); text-align: left; overflow-wrap: anywhere; }
+.doodle-grid th:first-child { position: sticky; left: 0; z-index: 1; white-space: nowrap; background: var(--card-bg); text-align: left; }
 .doodle-grid thead th { color: var(--dark); font-size: 0.85rem; }
 .doodle-grid thead th:not(:first-child) { min-width: 9.5rem; }
 .doodle-grid tbody th { color: var(--text-light); font-size: 0.8rem; }
@@ -516,3 +516,22 @@ div.booking-item:hover { border-color: var(--border); border-left-color: var(--b
     /* Centre floating elements over the content area, not the whole window. */
     .selection-bar, .toast { left: calc(50% + var(--sidebar) / 2); }
 }
+
+.post-rich { overflow-wrap: anywhere; line-height: 1.5; }
+.post-rich p { margin: 0.4rem 0; white-space: pre-wrap; }
+.post-rich h4 { margin: 0.8rem 0 0.3rem; font-size: 1.1rem; }
+.post-rich .comment-photos { margin: 0.4rem 0; }
+.post-rich .comment-photo { width: min(16rem, 100%); }
+.post-card-body.post-rich { margin: 0.9rem 0; }
+.rich-toolbar { display: flex; gap: 0.35rem; margin-bottom: 0.4rem; }
+.rich-btn {
+    min-width: 2rem; height: 2rem; padding: 0 0.5rem; border: 1px solid var(--border); border-radius: var(--radius-sm);
+    background: var(--card-bg); color: var(--text); font: inherit; cursor: pointer;
+}
+.rich-btn:hover { border-color: var(--primary); }
+.modal-actions .photo-slot { margin-left: auto; }
+.modal-actions .photo-slot + .btn-primary { margin-left: 0; min-width: 5rem; }
+.photo-slot .attach-photo-btn { width: 2rem; height: 2rem; }
+.photo-slot .attach-photo-btn svg { width: 1rem; height: 1rem; }
+.deadline-row { display: flex; gap: 0.75rem; align-items: flex-end; }
+.deadline-row > .form-group { flex: 1; min-width: 0; }
